@@ -44,7 +44,7 @@
      D3 The day's arcs: each of the day's Events as a grey arc, 08:00 (first start) to 18:30 (last end) round the
                         dial; Events on top of each other sit on an inner ring. Empty centre.
   The mini ring in the Zen button (Today's header, Zen's corner) mirrors each look in small.
-  ROUND 5 (default): D3's arcs in colour, as a summary of the day once it's over (?variant=E1…E5). Colours: Event
+  ROUND 5 (default, E2 picked: no legend; a day with no Events shows D2's empty track): D3's arcs in colour, as a summary of the day once it's over (?variant=E1…E5). Colours: Event
   time violet, free time rose, Tasks done Dusk teal, Tasks not done Dusk amber. Hover any arc for its Event, times and
   Tasks; hover the Tasks button for planned · done · left. The legend bottom-left is a prototype aid.
      E1 Day dial + Task arcs : the dial (08:00 → 18:30 round the ring): Events as violet blocks, free time as a rose
@@ -708,7 +708,7 @@ const VARIANTS = {
 };
 const KEYS = Object.keys(VARIANTS);
 let cur = new URLSearchParams(location.search).get('variant');
-if (!VARIANTS[cur]) cur = 'E1';
+if (!VARIANTS[cur]) cur = 'E2';
 /** ← → cycle within the current round (C, R or Z). */
 function step(d) { const f = KEYS.filter((k) => k[0] === cur[0]), i = f.indexOf(cur); setVariant(f[(i + d + f.length) % f.length]); }
 let last = { key: null, phase: null, zen: null, variant: null, open: false };
