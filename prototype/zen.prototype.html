@@ -32,6 +32,18 @@
   ▦ (or c) opens the compare sheet: every palette in light and dark side by side, the last-quarter ramp as a
   strip, rings at each stage, Free, nested rings, the number's contrast against the background, and the icons.
   Try Writing at 15:10 (?t=15:10) for the old murky-green moment, and Gym at 11:50 for the last 2 minutes.
+  ROUND 4 (default, ticket "What should Zen show once the day's last Event is over?" #48): the ring is always about
+  Events, the Tasks live only in the corner button. Settled going in: "day over" = no Now and no Next left today
+  (also a day with no Events at all); Zen stays open; once over, the Task list holds the whole day's Tasks, grouped
+  by Event in start order then Not placed, undone before done in each group. In every D variant the Task button's
+  rim shows done (Dusk's calm teal) against not done (Dusk's amber), in every Zen state, not only day over.
+  Four looks for the ring once the day is over (?variant=D0…D3; opens at 19:00, try ⏭ from 18:25 for the change):
+     D0 Moon          : the round 1–3 placeholder, as it was (baseline).
+     D1 Closed grey   : a still, closed grey ring (Free's grey, full, not moving), empty centre. The pick going in.
+     D2 Empty track   : just the faint track, nothing on it, empty centre.
+     D3 The day's arcs: each of the day's Events as a grey arc, 08:00 (first start) to 18:30 (last end) round the
+                        dial; Events on top of each other sit on an inner ring. Empty centre.
+  The mini ring in the Zen button (Today's header, Zen's corner) mirrors each look in small.
   Shared by all (settled while charting): calm → warm colour over the last quarter of an Event; a cue in
   the last 2 minutes; a cue when the Now changes (Event ends, next begins, Free starts, day over); tick and
   untick only; enter with the ◔ button in Today's header, leave with the same button or Esc (Esc closes an open
@@ -157,6 +169,9 @@
   /* round 3: colours come from --ring, computed per palette and theme */
   .r3 .arc:not(.sel),.r3 .arc.free,.r3 .others i{opacity:1}
   .r3 .arc.free{stroke:var(--ring)} .r3 .c,.r3 .z1num.free{color:var(--num,var(--ring))}
+  /* round 4: the day's Events as grey arcs (D3) */
+  .z1 .dayarc{fill:none;stroke:var(--ghost);opacity:.75;stroke-linecap:butt}
+  .z1.enter .dayarc{animation:fadein 1.4s}
   .zicon{display:grid;place-items:center}
   .zicon .live{stroke:var(--ring,currentColor);transition:stroke 1.5s}
   .zword{font-size:11.5px;font-weight:650;letter-spacing:.02em}
@@ -271,7 +286,8 @@ let S;
 function reset() {
   const q = new URLSearchParams(location.search).get('t');
   const m = q && /^(\d{1,2}):(\d{2})$/.exec(q);
-  S = { t: m ? T(+m[1], +m[2]) : T(9, 40), zen: true, done: new Set(['t2']), open: false, sel: 0, speed: 1, peek: 0 };
+  const d = cur?.[0] === 'D'; // round 4 opens on a finished day, with some of it done
+  S = { t: m ? T(+m[1], +m[2]) : d ? T(19) : T(9, 40), zen: true, done: new Set(d ? ['t1', 't2', 't5', 't6', 't7', 't8', 'u2'] : ['t2']), open: false, sel: 0, speed: 1, peek: 0 };
 }
 
 /* ===================== derived ===================== */
@@ -292,6 +308,11 @@ const unit = (m) => (Math.ceil(m) < 60 ? 'min' : 'h');
 function clampSel(p) { const n = p.kind === 'now' ? p.now.length : 1; if (S.sel >= n) S.sel = 0; }
 /** The Task list Zen folds away: the Now Event(s)' Tasks (the picked one first); when Free or the day is over, the unplaced ones. */
 function groups(p) {
+  if (p.kind === 'over' && cur[0] === 'D') { // round 4: the whole day, by Event in start order, then Not placed; undone first
+    const undoneFirst = (ts) => [...ts.filter((t) => !S.done.has(t.id)), ...ts.filter((t) => S.done.has(t.id))];
+    return [...[...EVENTS].sort((a, b) => a.s - b.s).filter((e) => e.tasks.length).map((e) => ({ title: e.title, tasks: undoneFirst(e.tasks) })),
+      { title: 'Not placed', tasks: undoneFirst(UNPLACED) }];
+  }
   if (p.kind !== 'now') return [{ title: 'Not placed', tasks: UNPLACED }];
   const evs = [p.now[S.sel], ...p.now.filter((_, i) => i !== S.sel)];
   return evs.map((e) => ({ title: e.title, tasks: e.tasks }));
@@ -313,7 +334,9 @@ const ICONS = {
   I3: ['ring + dot', () => SVG(`<circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="2.4" fill="currentColor"/>`)],
   I4: ['live mini ring', (live = true) => {
     const C = 2 * Math.PI * 7.5, p = phase(S.t); clampSel(p);
-    const who = !live ? 'style="--ring:currentColor" stroke-dashoffset="' + C * 0.35 + '"' : p.kind === 'now' ? `data-ev="${p.now[S.sel].id}"` : p.kind === 'free' ? 'data-free' : 'stroke-dashoffset="' + C + '"';
+    const closed = p.kind === 'over' && (cur === 'D1' || cur === 'D3'); // round 4: mirror the closed grey ring
+    const who = !live ? 'style="--ring:currentColor" stroke-dashoffset="' + C * 0.35 + '"' : p.kind === 'now' ? `data-ev="${p.now[S.sel].id}"` : p.kind === 'free' ? 'data-free'
+      : closed ? 'style="--ring:var(--ghost)" stroke-dashoffset="0"' : 'stroke-dashoffset="' + C + '"';
     return SVG(`<g transform="rotate(-90 10 10)"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".25"/>
       <circle class="live sel" ${who} data-k="arc" data-c="${C}" cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="${C}"/></g>`);
   }],
@@ -375,7 +398,10 @@ function z1(p, { enter, slide }) {
 const RR = 46, RGAP = 8;
 function cornerTasks(p, slide) {
   const tasks = allTasks(p), pr = tasks.length ? tasks.filter((t) => S.done.has(t.id)).length / tasks.length : 0;
-  return `<button class="z2btn" data-a="open" title="Tasks" style="--p:${pr}"><span>${tasks.length ? '≡' : '·'}</span></button>
+  // round 4: the rim is done (Dusk's calm teal) against not done (Dusk's amber), not done against a neutral track
+  const th = theme(), two = cur[0] === 'D' && tasks.length
+    ? `;background:conic-gradient(${css(ringRgb(PAL.C2, th, 0))} ${pr}turn,${css(ringRgb(PAL.C2, th, 1))} 0)` : '';
+  return `<button class="z2btn" data-a="open" title="Tasks" style="--p:${pr}${two}"><span>${tasks.length ? '≡' : '·'}</span></button>
     ${S.open ? `<div class="catch" data-a="open"></div><div class="z2panel ${slide ? 'slide' : ''}">${listHTML(p)}</div>` : ''}`;
 }
 const ringNum = (e) => `<div><span class="z1num c" data-ev="${e.id}" data-k="num"></span></div>`;
@@ -407,6 +433,32 @@ function ring(mode, r3 = false) {
     const wrapAttr = p.kind === 'now' ? `data-ev="${p.now[S.sel].id}" data-k="wrap"` : p.kind === 'free' ? 'data-free data-k="wrap"' : '';
     return `<div class="zen z1 ${r3 ? 'r3' : ''} ${enter ? 'enter' : ''}">${exitBtn()}
       <div class="z1wrap" style="--h:${h}" ${wrapAttr}>${p.kind === 'over' ? '<div class="z1overring"></div>' : ''}<svg viewBox="0 0 100 100">${svg}</svg><div class="z1c ${cls}">${center}</div>${tips}</div>
+      ${cornerTasks(p, slide)}</div>`;
+  };
+}
+
+/* ===================== round 4: D0–D3 = what the ring shows once the day is over ===================== */
+// Before the day is over every D variant is the settled C2 ring; only the over state (and the Tasks rim) differ.
+function dayOver(look) {
+  const settled = ring('list', true);
+  return (p, opts) => {
+    if (p.kind !== 'over' || look === 'moon') return settled(p, opts);
+    const C = 2 * Math.PI * RR;
+    let svg = '';
+    if (look === 'closed') svg = `<circle class="trk" cx="50" cy="50" r="${RR}" stroke-width="2.6"/>
+      <circle class="arc over" style="--C:${C};stroke:var(--ghost)" cx="50" cy="50" r="${RR}" stroke-dasharray="${C}" stroke-dashoffset="0" stroke-width="2.6"/>`;
+    if (look === 'track') svg = `<circle class="trk" cx="50" cy="50" r="${RR}" stroke-width="2.6"/>`;
+    if (look === 'arcs') {
+      const a = Math.min(...EVENTS.map((e) => e.s)), b = Math.max(...EVENTS.map((e) => e.e));
+      svg = `<circle class="trk" cx="50" cy="50" r="${RR}" stroke-width="1.2"/>` + EVENTS.map((e) => {
+        const r = RR - e.lane * RGAP, Cr = 2 * Math.PI * r, gap = Cr * 0.006;
+        const from = ((e.s - a) / (b - a)) * Cr + gap, len = Math.max(0.5, ((e.e - e.s) / (b - a)) * Cr - 2 * gap);
+        return `<circle class="dayarc" cx="50" cy="50" r="${r}" stroke-dasharray="${len} ${Cr}" stroke-dashoffset="${-from}" stroke-width="${e.lane ? 2.6 : 4}"><title>${e.title} ${hm(e.s)}–${hm(e.e)}</title></circle>`;
+      }).join('');
+    }
+    const { enter, slide } = opts;
+    return `<div class="zen z1 r3 ${enter ? 'enter' : ''}">${exitBtn()}
+      <div class="z1wrap" style="--ring:var(--ghost)"><svg viewBox="0 0 100 100">${svg}</svg><div class="z1c"></div></div>
       ${cornerTasks(p, slide)}</div>`;
   };
 }
@@ -557,12 +609,14 @@ function z3(p, { enter, slide }) {
 
 /* ===================== render / update ===================== */
 const VARIANTS = {
+  D0: ['Day over · moon (baseline)', dayOver('moon')], D1: ['Day over · closed grey ring', dayOver('closed')],
+  D2: ['Day over · empty track', dayOver('track')], D3: ['Day over · the day\'s arcs', dayOver('arcs')],
   ...Object.fromEntries(Object.entries(PAL).map(([k, p]) => [k, [p.name, ring('list', true)]])),
   R1: ['Ring · tap to swap', ring('tap')], R2: ['Ring · names in centre', ring('list')], R3: ['Ring · names on rings', ring('tips')], Z1: ['Ring', z1], Z2: ['Fill', z2], Z3: ['Track', z3],
 };
 const KEYS = Object.keys(VARIANTS);
 let cur = new URLSearchParams(location.search).get('variant');
-if (!VARIANTS[cur]) cur = 'C2';
+if (!VARIANTS[cur]) cur = 'D1';
 /** ← → cycle within the current round (C, R or Z). */
 function step(d) { const f = KEYS.filter((k) => k[0] === cur[0]), i = f.indexOf(cur); setVariant(f[(i + d + f.length) % f.length]); }
 let last = { key: null, phase: null, zen: null, variant: null, open: false };
@@ -585,7 +639,7 @@ function render() {
 function update() {
   const t = S.t, p = phase(t), th = theme();
   // round 3 colours every ring; elsewhere only the live icon (I4) needs a palette, and borrows the picked C2
-  const pal = PAL[cur] ?? PAL.C2, colours = (el) => !!PAL[cur] || el.classList.contains('live');
+  const pal = PAL[cur] ?? PAL.C2, colours = (el) => !!PAL[cur] || cur[0] === 'D' || el.classList.contains('live');
   for (const el of document.querySelectorAll('#app [data-ev]')) {
     const e = byId[el.dataset.ev], l = left(e, t), live = e.s <= t && t < e.e;
     el.style.setProperty('--h', hue(warmth(e, t)));
