@@ -23,8 +23,10 @@ export default defineConfig({
     { name: 'phone', use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
-    command: `npm run build -- --mode test && npm run preview -- --port ${E2E_PORT} --strictPort --mode test`,
+    // --host: `localhost` is ::1 on some machines (CI runners), and baseURL waits on 127.0.0.1
+    command: `npm run build -- --mode test && npm run preview -- --host 127.0.0.1 --port ${E2E_PORT} --strictPort --mode test`,
     env: { VITE_SYNC: 'off' },
+    stdout: 'pipe',
     url: `http://127.0.0.1:${E2E_PORT}`,
     // Never reuse: another worktree's server on this port would run its code.
     reuseExistingServer: false,
