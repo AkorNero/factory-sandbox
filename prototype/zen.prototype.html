@@ -13,7 +13,13 @@
      Z3 Track : the Event is a block sliding left past a fixed "now" line; what's left of it is what's right of
                 the line; its name sits above the line. The Next Event approaches as a dashed ghost (2-hour window). Several Now Events = stacked lanes (tap
                 one to pick it). Tasks: a chevron + dots under the track, unfolding inline.
-  Shared by all three (settled while charting): calm → warm colour over the last quarter of an Event; a cue in
+  ROUND 2 (default): Z1's ring with Z2's corner Tasks button; three ways to tell the rings apart when several
+  Events are on at once (try 10:00–10:15 or 15:00–15:20):
+     R1 Tap to swap        : the centre shows the picked ring; tap another ring to swap (centre fades over).
+     R2 Names in centre    : picked ring's number + name, the others listed small below with a colour tick
+                             and their minutes; tap one to pick it.
+     R3 Names on the rings : a small label rides the moving tip of each arc; the centre is just the number.
+  Shared by all (settled while charting): calm → warm colour over the last quarter of an Event; a cue in
   the last 2 minutes; a cue when the Now changes (Event ends, next begins, Free starts, day over); tick and
   untick only; enter with the ◔ button in Today's header, leave with the same button or Esc (Esc closes an open
   Task list first).
@@ -127,7 +133,17 @@
   .z2panel{position:absolute;right:16px;bottom:142px;z-index:7;width:min(320px,calc(100% - 32px));max-height:55%;overflow:auto;background:var(--card);border-radius:16px;padding:12px 16px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
   .z2panel.slide{animation:pop .22s cubic-bezier(.2,.8,.2,1);transform-origin:bottom right}
   @keyframes pop{from{opacity:0;transform:scale(.85)}}
-  .z2 .catch{position:absolute;inset:0;z-index:6}
+  .catch{position:absolute;inset:0;z-index:6}
+  /* round 2: ring + corner Tasks button, three ways to name the rings */
+  .z1c.swap>*{animation:fadein .35s}
+  .z1c.list{pointer-events:auto}
+  .others{margin-top:12px;display:flex;flex-direction:column;gap:4px;align-items:center}
+  .others button{border:0;background:transparent;color:var(--mute);font-size:12.5px;display:inline-flex;gap:6px;align-items:center;padding:2px 8px;border-radius:10px}
+  .others button:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+  .others i{width:14px;height:3px;border-radius:2px;background:hsl(var(--h) var(--sat) var(--lt));opacity:.7}
+  .others small{font-variant-numeric:tabular-nums;opacity:.8}
+  .tip{position:absolute;transform:translate(-50%,-50%);font-size:11.5px;white-space:nowrap;color:hsl(var(--h) var(--sat) var(--lt));background:var(--zen-bg);padding:1px 6px;border-radius:8px;pointer-events:auto;cursor:pointer;transition:left .5s linear,top .5s linear}
+  .tip.sel{font-weight:600}
 
   /* ---------- Z3 Track ---------- */
   .z3 .wrap3{width:min(92%,760px)}
@@ -299,6 +315,44 @@ function z1(p, { enter, slide }) {
     ${S.open ? `<div class="dim ${slide ? 'slide' : ''}" data-a="open"></div><div class="sheet ${slide ? 'slide' : ''}">${listHTML(p)}</div>` : ''}</div>`;
 }
 
+/* ===================== round 2: R1–R3 = Z1 ring + Z2 corner Tasks button ===================== */
+const RR = 46, RGAP = 8;
+function cornerTasks(p, slide) {
+  const tasks = allTasks(p), pr = tasks.length ? tasks.filter((t) => S.done.has(t.id)).length / tasks.length : 0;
+  return `<button class="z2btn" data-a="open" title="Tasks" style="--p:${pr}"><span>${tasks.length ? '≡' : '·'}</span></button>
+    ${S.open ? `<div class="catch" data-a="open"></div><div class="z2panel ${slide ? 'slide' : ''}">${listHTML(p)}</div>` : ''}`;
+}
+const ringNum = (e) => `<div><span class="z1num c" data-ev="${e.id}" data-k="num"></span></div>`;
+function ring(mode) {
+  return (p, { enter, slide }) => {
+    let svg = '', center = '', tips = '', h = 195, cls = '';
+    if (p.kind === 'now') {
+      p.now.forEach((e, i) => {
+        const r = RR - i * RGAP, C = 2 * Math.PI * r, sel = i === S.sel, w = sel ? 5 : 2.6;
+        svg += `<circle class="trk" cx="50" cy="50" r="${r}" stroke-width="${w}"/>
+          <circle class="arc ${sel ? 'sel' : ''}" data-ev="${e.id}" data-k="arc" data-c="${C}" style="--C:${C}" cx="50" cy="50" r="${r}" stroke-dasharray="${C}" stroke-width="${w}" data-a="sel" data-x="${i}"/>`;
+        if (mode === 'tips' && p.now.length > 1) tips += `<span class="tip ${sel ? 'sel' : ''}" data-ev="${e.id}" data-k="tip" data-r="${r}" data-a="sel" data-x="${i}">${e.title}</span>`;
+      });
+      const e = p.now[S.sel]; h = hue(warmth(e, S.t));
+      if (mode === 'list' && p.now.length > 1) {
+        cls = 'list';
+        center = `${ringNum(e)}<div class="z1name">${e.title}</div><div class="others">${p.now.map((o, i) => i === S.sel ? '' :
+          `<button data-a="sel" data-x="${i}" data-ev="${o.id}" data-k="none"><i></i>${o.title} <small data-ev="${o.id}" data-k="mins"></small></button>`).join('')}</div>`;
+      } else {
+        center = `${ringNum(e)}${mode === 'tips' && p.now.length > 1 ? '' : `<div class="z1name">${e.title}</div>`}`;
+        if (mode === 'tap') cls = 'swap';
+      }
+    } else if (p.kind === 'free') {
+      const C = 2 * Math.PI * RR;
+      svg = `<circle class="trk" cx="50" cy="50" r="${RR}" stroke-width="2.6"/><circle class="arc free" data-free data-k="arc" data-c="${C}" style="--C:${C}" cx="50" cy="50" r="${RR}" stroke-dasharray="${C}" stroke-width="2.6"/>`;
+      center = `<div class="z1num free" data-free data-k="num"></div><div class="z1name">→ ${p.next.title}</div>`;
+    } else center = `<div class="z1over">☾</div>`;
+    return `<div class="zen z1 ${enter ? 'enter' : ''}">${exitBtn}
+      <div class="z1wrap" style="--h:${h}">${p.kind === 'over' ? '<div class="z1overring"></div>' : ''}<svg viewBox="0 0 100 100">${svg}</svg><div class="z1c ${cls}">${center}</div>${tips}</div>
+      ${cornerTasks(p, slide)}</div>`;
+  };
+}
+
 /* ===================== Z2 Fill ===================== */
 function z2(p, { enter, slide }) {
   let pages = '', dots = '', peek = '';
@@ -341,10 +395,10 @@ function z3(p, { enter, slide }) {
 }
 
 /* ===================== render / update ===================== */
-const VARIANTS = { Z1: ['Ring', z1], Z2: ['Fill', z2], Z3: ['Track', z3] };
+const VARIANTS = { R1: ['Ring · tap to swap', ring('tap')], R2: ['Ring · names in centre', ring('list')], R3: ['Ring · names on rings', ring('tips')], Z1: ['Ring', z1], Z2: ['Fill', z2], Z3: ['Track', z3] };
 const KEYS = Object.keys(VARIANTS);
 let cur = new URLSearchParams(location.search).get('variant');
-if (!VARIANTS[cur]) cur = 'Z1';
+if (!VARIANTS[cur]) cur = 'R1';
 let last = { key: null, phase: null, zen: null, variant: null, open: false };
 
 function structKey() {
@@ -371,6 +425,11 @@ function update() {
     if (k === 'arc') el.style.strokeDashoffset = +el.dataset.c * (1 - l);
     if (k === 'fill') el.style.height = `${l * 100}%`;
     if (k === 'num') el.innerHTML = `${fmtLeft(e.e - t)}<small style="font-size:.28em;margin-left:.15em">${unit(e.e - t)}</small>`;
+    if (k === 'mins') el.textContent = fmtLeft(e.e - t);
+    if (k === 'tip') { // ride the moving end of the arc (12 o'clock, clockwise), just outside it
+      const a = l * 2 * Math.PI, r = +el.dataset.r + 5;
+      el.style.left = `${50 + r * Math.sin(a)}%`; el.style.top = `${50 - r * Math.cos(a)}%`;
+    }
     if (k === 'blk') {
       const x = NOWX + (e.s - t) * PPM;
       el.style.left = `${x}%`; el.style.width = `${(e.e - e.s) * PPM}%`;
