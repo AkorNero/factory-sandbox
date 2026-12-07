@@ -156,7 +156,7 @@
   .others i{width:14px;height:3px;border-radius:2px;background:var(--ring,hsl(var(--h) var(--sat) var(--lt)));opacity:.7}
   /* round 3: colours come from --ring, computed per palette and theme */
   .r3 .arc:not(.sel),.r3 .arc.free,.r3 .others i{opacity:1}
-  .r3 .arc.free{stroke:var(--ring)} .r3 .z1num.free{color:var(--ring)}
+  .r3 .arc.free{stroke:var(--ring)} .r3 .c,.r3 .z1num.free{color:var(--num,var(--ring))}
   .zicon{display:grid;place-items:center}
   .zicon .live{stroke:var(--ring,currentColor);transition:stroke 1.5s}
   .zword{font-size:11.5px;font-weight:650;letter-spacing:.02em}
@@ -448,7 +448,8 @@ const CARD = { light: '#ffffff', dark: '#202023' }, MUTE = { light: '#6b6b70', d
 const PAL = {
   C0: { name: 'Prototype · HSL teal → amber', mix: 'hsl', light: { sat: 52, lt: 52 }, dark: { sat: 42, lt: 60 } },
   C1: { name: 'Accent → warn · via grey', mix: 'oklab', light: { calm: '#2f6fde', warm: '#b5560d' }, dark: { calm: '#7aa5ff', warm: '#f0a35c' } },
-  C2: { name: 'Dusk · teal → violet → amber', mix: 'long', light: { calm: [0.6, 0.09, 195], warm: [0.66, 0.15, 60] }, dark: { calm: [0.76, 0.08, 195], warm: [0.8, 0.13, 70] } },
+  // picked; fixed for light: the number keeps the ring's hue but is darkened (OKLCH L ≤ 0.5), Free's number is --mute, faded rings mix 45% not 55%
+  C2: { name: 'Dusk · teal → violet → amber (picked, fixed)', mix: 'long', light: { calm: [0.6, 0.09, 195], warm: [0.66, 0.15, 60], numMaxL: 0.5, freeNum: MUTE.light, fade: 0.45 }, dark: { calm: [0.76, 0.08, 195], warm: [0.8, 0.13, 70] } },
   C3: { name: 'Steps · calm, amber, ember', mix: 'steps', light: { calm: [0.6, 0.09, 195], warm: [0.7, 0.15, 70], end: [0.6, 0.18, 38] }, dark: { calm: [0.76, 0.08, 195], warm: [0.8, 0.14, 72], end: [0.7, 0.17, 40] } },
   C4: { name: 'Ink → ember · no colour until it warms', mix: 'oklab', light: { calm: [0.4, 0.02, 255], warm: [0.62, 0.17, 45] }, dark: { calm: [0.86, 0.015, 255], warm: [0.76, 0.15, 55] } },
 };
@@ -466,8 +467,11 @@ function ringRgb(pal, th, w, end) {
   return lchRgb(labLch(a.map((v, i) => lerp(v, b[i], w))));
 }
 /** An Event that isn't picked: its ring colour, 55% of the way to the background. */
-const fadeRgb = (rgb, th) => { const a = rgbLab(rgb), b = rgbLab(hexRgb(ZBG[th])); return labLin(a.map((v, i) => lerp(v, b[i], 0.55))).map((c) => toGam(clamp(c))); };
+const fadeRgb = (rgb, th, pal = {}) => { const a = rgbLab(rgb), b = rgbLab(hexRgb(ZBG[th])), w = pal[th]?.fade ?? 0.55; return labLin(a.map((v, i) => lerp(v, b[i], w))).map((c) => toGam(clamp(c))); };
 const freeRgb = (th) => hexRgb(GHOST[th]);
+/** The big number: the ring's colour, unless the palette darkens it so it reads against the background. */
+function numRgb(pal, th, rgb) { const m = pal[th]?.numMaxL; if (!m) return rgb; const [L, C, H] = labLch(rgbLab(rgb)); return lchRgb([Math.min(L, m), C, H]); }
+const freeNumRgb = (pal, th) => hexRgb(pal[th]?.freeNum ?? GHOST[th]);
 const theme = () => document.documentElement.dataset.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
 /* ----- the compare sheet: every palette, light and dark, side by side ----- */
@@ -487,12 +491,13 @@ function panel(key, th) {
   const strip = Array.from({ length: 25 }, (_, i) => css(ringRgb(pal, th, i / 24, i === 24 && !!pal[th].end))).join(',');
   const cells = STAGES.map(([lbl, l]) => {
     const rgb = ringRgb(pal, th, warmOf(l), lbl === '2 min');
-    return `<div class="cell">${mini([{ rgb, left: l, r: 42, w: 6 }], Math.ceil(l * EV), rgb, bg)}${lbl}${cr(rgb, th)}</div>`;
+    const n = numRgb(pal, th, rgb);
+    return `<div class="cell">${mini([{ rgb, left: l, r: 42, w: 6 }], Math.ceil(l * EV), n, bg)}${lbl}${cr(n, th)}</div>`;
   });
-  const fr = freeRgb(th);
-  cells.push(`<div class="cell">${mini([{ rgb: fr, left: 0.6, r: 42, w: 3.4 }], 20, fr, bg)}Free${cr(fr, th)}</div>`);
-  const pk = ringRgb(pal, th, 0.5, false), other = fadeRgb(ringRgb(pal, th, 0, false), th);
-  cells.push(`<div class="cell">${mini([{ rgb: pk, left: 0.125, r: 42, w: 6 }, { rgb: other, left: 0.7, r: 32, w: 3.4 }], 11, pk, bg)}nested<b title="the faded ring vs background">${contrast(other, hexRgb(ZBG[th])).toFixed(1)}:1</b></div>`);
+  const fr = freeRgb(th), fn = freeNumRgb(pal, th);
+  cells.push(`<div class="cell">${mini([{ rgb: fr, left: 0.6, r: 42, w: 3.4 }], 20, fn, bg)}Free${cr(fn, th)}</div>`);
+  const pk = ringRgb(pal, th, 0.5, false), other = fadeRgb(ringRgb(pal, th, 0, false), th, pal);
+  cells.push(`<div class="cell">${mini([{ rgb: pk, left: 0.125, r: 42, w: 6 }, { rgb: other, left: 0.7, r: 32, w: 3.4 }], 11, numRgb(pal, th, pk), bg)}nested<b title="the faded ring vs background">${contrast(other, hexRgb(ZBG[th])).toFixed(1)}:1</b></div>`);
   return `<div class="pan ${th}"><div>${th} · the last quarter, calm → warm</div><div class="strip" style="background:linear-gradient(90deg,${strip})"></div><div class="cells">${cells.join('')}</div></div>`;
 }
 function iconPanel(th) {
@@ -557,7 +562,7 @@ const VARIANTS = {
 };
 const KEYS = Object.keys(VARIANTS);
 let cur = new URLSearchParams(location.search).get('variant');
-if (!VARIANTS[cur]) cur = 'C1';
+if (!VARIANTS[cur]) cur = 'C2';
 /** ← → cycle within the current round (C, R or Z). */
 function step(d) { const f = KEYS.filter((k) => k[0] === cur[0]), i = f.indexOf(cur); setVariant(f[(i + d + f.length) % f.length]); }
 let last = { key: null, phase: null, zen: null, variant: null, open: false };
@@ -579,8 +584,8 @@ function render() {
 }
 function update() {
   const t = S.t, p = phase(t), th = theme();
-  // round 3 colours every ring; elsewhere only the live icon (I4) needs a palette, and borrows C1's
-  const pal = PAL[cur] ?? PAL.C1, colours = (el) => !!PAL[cur] || el.classList.contains('live');
+  // round 3 colours every ring; elsewhere only the live icon (I4) needs a palette, and borrows the picked C2
+  const pal = PAL[cur] ?? PAL.C2, colours = (el) => !!PAL[cur] || el.classList.contains('live');
   for (const el of document.querySelectorAll('#app [data-ev]')) {
     const e = byId[el.dataset.ev], l = left(e, t), live = e.s <= t && t < e.e;
     el.style.setProperty('--h', hue(warmth(e, t)));
@@ -588,8 +593,9 @@ function update() {
     const k = el.dataset.k;
     if (colours(el)) {
       let rgb = ringRgb(pal, th, warmth(e, t), live && e.e - t <= 2);
-      if ((k === 'arc' && !el.classList.contains('sel')) || k === 'none') rgb = fadeRgb(rgb, th);
+      if ((k === 'arc' && !el.classList.contains('sel')) || k === 'none') rgb = fadeRgb(rgb, th, pal);
       el.style.setProperty('--ring', css(rgb));
+      if (k === 'num') el.style.setProperty('--num', css(numRgb(pal, th, rgb)));
     }
     if (k === 'arc') el.style.strokeDashoffset = +el.dataset.c * (1 - l);
     if (k === 'fill') el.style.height = `${l * 100}%`;
@@ -606,7 +612,7 @@ function update() {
   }
   if (p.kind === 'free') for (const el of document.querySelectorAll('#app [data-free]')) {
     const pr = freeP(p, t), k = el.dataset.k;
-    if (colours(el)) el.style.setProperty('--ring', css(freeRgb(th)));
+    if (colours(el)) { el.style.setProperty('--ring', css(freeRgb(th))); el.style.setProperty('--num', css(freeNumRgb(pal, th))); }
     if (k === 'arc') el.style.strokeDashoffset = +el.dataset.c * (1 - pr);
     if (k === 'fill') el.style.height = `${pr * 100}%`;
     if (k === 'num') el.innerHTML = `${fmtLeft(p.next.s - t)}<small style="font-size:.28em;margin-left:.15em">${unit(p.next.s - t)}</small>`;
@@ -624,8 +630,8 @@ function update() {
     variant: cur, zen: S.zen, time: hm(t), speed: S.speed, phase: p.kind,
     now: p.kind === 'now' ? p.now.map((e, i) => ({ event: e.title, picked: i === S.sel, minutesLeft: +(e.e - t).toFixed(1), left: +left(e, t).toFixed(3), warmth: +warmth(e, t).toFixed(2), hue: hue(warmth(e, t)), ending: e.e - t <= 2 })) : undefined,
     free: p.kind === 'free' ? { next: p.next.title, from: hm(p.from), minutesUntil: +(p.next.s - t).toFixed(1), filled: +freeP(p, t).toFixed(3) } : undefined,
-    colour: PAL[cur] && p.kind === 'now' ? (() => { const e = p.now[S.sel], rgb = ringRgb(PAL[cur], th, warmth(e, t), e.e - t <= 2);
-      return { palette: `${cur} ${PAL[cur].name}`, theme: th, ring: css(rgb), numberContrast: +contrast(rgb, hexRgb(ZBG[th])).toFixed(2) }; })() : undefined,
+    colour: PAL[cur] && p.kind === 'now' ? (() => { const e = p.now[S.sel], rgb = ringRgb(PAL[cur], th, warmth(e, t), e.e - t <= 2), n = numRgb(PAL[cur], th, rgb);
+      return { palette: `${cur} ${PAL[cur].name}`, theme: th, ring: css(rgb), number: css(n), numberContrast: +contrast(n, hexRgb(ZBG[th])).toFixed(2) }; })() : undefined,
     icon: `${icon} ${ICONS[icon][0]}`,
     taskList: { open: S.open, tasks: allTasks(p).map((x) => (S.done.has(x.id) ? '☑ ' : '☐ ') + x.title) },
   }, null, 1);
