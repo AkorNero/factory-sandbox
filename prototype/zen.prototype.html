@@ -19,6 +19,19 @@
      R2 Names in centre    : picked ring's number + name, the others listed small below with a colour tick
                              and their minutes; tap one to pick it.
      R3 Names on the rings : a small label rides the moving tip of each arc; the centre is just the number.
+  ROUND 3 (default, ticket "What colours should Zen drain through, in light and dark?" #47): the settled R2 ring
+  in five palettes (?variant=C0…C4, ← → cycles within the round). Ring colours are computed in OKLab/OKLCH:
+     C0 Prototype     : rounds 1–2 as they were, HSL teal → amber; passes through murky green halfway (baseline).
+     C1 Accent → warn : the app's own --accent blue → --warn orange, straight through OKLab (via a quiet grey).
+     C2 Dusk          : teal → violet → rose → amber, round the long way of the hue wheel; never touches green.
+     C3 Steps         : no in-between: calm teal, amber for the last quarter, ember in the last 2 minutes.
+     C4 Ink → ember   : the ring starts as near-ink (no colour at all) and only blushes amber over the last quarter.
+  Free is a solid grey ring in every palette; Events not picked are their ring colour mixed 55% toward the background.
+  The Zen button is its own axis (?icon=I1…I5, the "icon" button on the dev bar): I1 ◔ quarter (as before), I2 a
+  draining ring, I3 ring + dot, I4 a live mini ring of the Now Event, I5 the word "Zen".
+  ▦ (or c) opens the compare sheet: every palette in light and dark side by side, the last-quarter ramp as a
+  strip, rings at each stage, Free, nested rings, the number's contrast against the background, and the icons.
+  Try Writing at 15:10 (?t=15:10) for the old murky-green moment, and Gym at 11:50 for the last 2 minutes.
   Shared by all (settled while charting): calm → warm colour over the last quarter of an Event; a cue in
   the last 2 minutes; a cue when the Now changes (Event ends, next begins, Free starts, day over); tick and
   untick only; enter with the ◔ button in Today's header, leave with the same button or Esc (Esc closes an open
@@ -48,7 +61,7 @@
   #frame{position:relative;margin:0 auto;min-height:100vh;height:100vh;overflow:auto}
   body.phone #frame{max-width:390px;border-left:1px dashed var(--line);border-right:1px dashed var(--line)}
   .mute{color:var(--mute)} .small{font-size:12.5px}
-  .c{color:hsl(var(--h) var(--sat) var(--lt))}
+  .c{color:var(--ring,hsl(var(--h) var(--sat) var(--lt)))}
 
   /* ---------- rough Today stand-in ---------- */
   .today{max-width:640px;margin:0 auto;padding:16px 16px 120px}
@@ -87,13 +100,13 @@
   .z1wrap svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
   .z1 circle{fill:none}
   .z1 .trk{stroke:var(--line)}
-  .z1 .arc{stroke:hsl(var(--h) var(--sat) var(--lt));stroke-linecap:round;transition:stroke-dashoffset .5s linear,stroke 1.5s;cursor:pointer}
+  .z1 .arc{stroke:var(--ring,hsl(var(--h) var(--sat) var(--lt)));stroke-linecap:round;transition:stroke-dashoffset .5s linear,stroke 1.5s;cursor:pointer}
   .z1 .arc:not(.sel){opacity:.55}
   .z1 .arc.free{stroke:var(--ghost);opacity:.7}
   .z1 .arc.ending{animation:breathe 1.6s ease-in-out infinite}
   .z1.enter .arc{animation:refill 1.4s cubic-bezier(.2,.7,.2,1)}
   @keyframes refill{from{stroke-dashoffset:var(--C)}}
-  .z1wrap::after{content:'';position:absolute;inset:0;border-radius:50%;border:3px solid hsl(var(--h) var(--sat) var(--lt));opacity:0;pointer-events:none}
+  .z1wrap::after{content:'';position:absolute;inset:0;border-radius:50%;border:3px solid var(--ring,hsl(var(--h) var(--sat) var(--lt)));opacity:0;pointer-events:none}
   .z1.enter .z1wrap::after{animation:ripple 1.6s ease-out}
   @keyframes ripple{from{opacity:.7;transform:scale(.92)}to{opacity:0;transform:scale(1.3)}}
   .z1c{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
@@ -140,7 +153,13 @@
   .others{margin-top:12px;display:flex;flex-direction:column;gap:4px;align-items:center}
   .others button{border:0;background:transparent;color:var(--mute);font-size:12.5px;display:inline-flex;gap:6px;align-items:center;padding:2px 8px;border-radius:10px}
   .others button:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
-  .others i{width:14px;height:3px;border-radius:2px;background:hsl(var(--h) var(--sat) var(--lt));opacity:.7}
+  .others i{width:14px;height:3px;border-radius:2px;background:var(--ring,hsl(var(--h) var(--sat) var(--lt)));opacity:.7}
+  /* round 3: colours come from --ring, computed per palette and theme */
+  .r3 .arc:not(.sel),.r3 .arc.free,.r3 .others i{opacity:1}
+  .r3 .arc.free{stroke:var(--ring)} .r3 .z1num.free{color:var(--ring)}
+  .zicon{display:grid;place-items:center}
+  .zicon .live{stroke:var(--ring,currentColor);transition:stroke 1.5s}
+  .zword{font-size:11.5px;font-weight:650;letter-spacing:.02em}
   .others small{font-variant-numeric:tabular-nums;opacity:.8}
   .tip{position:absolute;transform:translate(-50%,-50%);font-size:11.5px;white-space:nowrap;color:hsl(var(--h) var(--sat) var(--lt));background:var(--zen-bg);padding:1px 6px;border-radius:8px;pointer-events:auto;cursor:pointer;transition:left .5s linear,top .5s linear}
   .tip.sel{font-weight:600}
@@ -177,6 +196,7 @@
   /* ---------- dev bar: not part of the design ---------- */
   #pbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:50;display:flex;gap:4px;align-items:center;background:#111;color:#fff;border-radius:30px;padding:6px 8px;box-shadow:0 6px 24px rgba(0,0,0,.35);font:13px system-ui;white-space:nowrap;max-width:96vw;overflow-x:auto}
   #pbar.hide{display:none}
+  #pbar>*{flex:none}
   #pbar button{background:#2a2a2e;border:0;color:#fff;border-radius:20px;padding:5px 10px}
   #pbar button:hover{background:#3a3a40}
   #pbar .vl{padding:0 8px;font-weight:600;min-width:110px;text-align:center}
@@ -184,11 +204,29 @@
   #pbar input{width:140px;accent-color:#7aa5ff}
   #pstate{position:fixed;left:12px;bottom:70px;width:min(420px,92vw);max-height:55vh;overflow:auto;background:#111;color:#cfe;font:11.5px/1.35 ui-monospace,monospace;padding:10px;border-radius:10px;z-index:49;display:none;white-space:pre}
   #pstate.open{display:block}
+  #cmp{position:fixed;inset:0;z-index:45;overflow:auto;background:#7d7d84;padding:16px 16px 90px;display:none;font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  #cmp.open{display:block}
+  #cmp .intro{color:#fff;margin:0 0 14px;max-width:900px}
+  #cmp .prow{margin-bottom:18px}
+  #cmp h3{margin:0 0 6px;font-size:14px;color:#fff;font-weight:600}
+  #cmp h3 button{background:none;border:0;color:inherit;padding:0;text-align:left}
+  #cmp h3 button:hover{text-decoration:underline}
+  #cmp .cur h3::after{content:'  ← showing';font-weight:400;opacity:.75}
+  #cmp .pans{display:flex;flex-wrap:wrap;gap:10px}
+  #cmp .pan{border-radius:12px;padding:10px 12px;max-width:100%;overflow-x:auto}
+  #cmp .pan.light{background:#f3f1ec;color:#6b6b70} #cmp .pan.dark{background:#0f0f11;color:#9a9aa2}
+  #cmp .strip{height:12px;border-radius:6px;margin:4px 0 10px}
+  #cmp .cells{display:flex;gap:8px}
+  #cmp .cell{text-align:center;font-size:11px;width:68px;flex:none}
+  #cmp .cell b{display:block;font-weight:500;font-variant-numeric:tabular-nums}
+  #cmp .cell b.low{color:#e5484d}
+  #cmp .ibtn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;margin:0 auto 4px}
 </style>
 </head>
 <body>
 <div id="frame"><div id="app"></div></div>
 <pre id="pstate"></pre>
+<div id="cmp"></div>
 <div id="pbar">
   <button data-dev="prev" title="Previous variant (←)">←</button>
   <span class="vl" id="vlabel"></span>
@@ -202,6 +240,8 @@
   <button data-dev="speed" id="speed" title="Pause / 1× / 60× / 600×"></button>
   <span class="sep"></span>
   <button data-dev="theme" id="theme" title="Auto / light / dark"></button>
+  <button data-dev="icon" id="iconb" title="Cycle the Zen button's icon (?icon=)"></button>
+  <button data-dev="cmp" title="Compare sheet: every palette, light and dark (c)">▦</button>
   <button data-dev="phone" title="Toggle phone-width frame">📱</button>
   <button data-dev="state" title="Show state">{ }</button>
   <button data-dev="reset" title="Reset sample data">↺</button>
@@ -265,8 +305,24 @@ function visIds() { // Z3: Now Event(s), the next one, anything that ended in th
 }
 
 /* ===================== bits ===================== */
-const ZEN_ICON = `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2A8 8 0 0 1 18 10L10 10Z" fill="currentColor"/></svg>`;
-const exitBtn = `<button class="iconbtn zx" data-a="zen" title="Leave Zen (Esc)">${ZEN_ICON}</button>`;
+/* The Zen button: its own axis (?icon=). I4 is live: a mini ring of the picked Now Event (or Free), coloured by the palette. */
+const SVG = (inner) => `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">${inner}</svg>`;
+const ICONS = {
+  I1: ['◔ quarter', () => SVG(`<circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2A8 8 0 0 1 18 10L10 10Z" fill="currentColor"/>`)],
+  I2: ['draining ring', () => SVG(`<circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".3"/><path d="M10 2.5A7.5 7.5 0 1 1 2.5 10" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>`)],
+  I3: ['ring + dot', () => SVG(`<circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="2.4" fill="currentColor"/>`)],
+  I4: ['live mini ring', (live = true) => {
+    const C = 2 * Math.PI * 7.5, p = phase(S.t); clampSel(p);
+    const who = !live ? 'style="--ring:currentColor" stroke-dashoffset="' + C * 0.35 + '"' : p.kind === 'now' ? `data-ev="${p.now[S.sel].id}"` : p.kind === 'free' ? 'data-free' : 'stroke-dashoffset="' + C + '"';
+    return SVG(`<g transform="rotate(-90 10 10)"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".25"/>
+      <circle class="live sel" ${who} data-k="arc" data-c="${C}" cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="${C}"/></g>`);
+  }],
+  I5: ['the word "Zen"', () => `<span class="zword">Zen</span>`],
+};
+let icon = new URLSearchParams(location.search).get('icon');
+if (!ICONS[icon]) icon = 'I1';
+const zenIcon = () => `<span class="zicon">${ICONS[icon][1]()}</span>`;
+const exitBtn = () => `<button class="iconbtn zx" data-a="zen" title="Leave Zen (Esc)">${zenIcon()}</button>`;
 const row = (t) => `<button class="row ${S.done.has(t.id) ? 'done' : ''}" data-a="tick" data-x="${t.id}"><span class="tick">${S.done.has(t.id) ? '✓' : ''}</span><span class="t">${t.title}</span></button>`;
 function listHTML(p) {
   const gs = groups(p), heads = gs.length > 1 || p.kind !== 'now';
@@ -284,9 +340,9 @@ function todayHTML(p) {
   const nx = EVENTS.filter((e) => e.s > t).sort((a, b) => a.s - b.s)[0];
   const next = nx ? `<div class="card"><div class="lbl">Next · ${hm(nx.s)} (in ${Math.ceil(nx.s - t)} min)</div><div style="font-weight:600">${nx.title}</div></div>` : '';
   return `<div class="today"><div class="top"><h1>Today <span class="mute">· Mon 7 Dec</span></h1>
-    <button class="iconbtn" data-a="zen" title="Zen">${ZEN_ICON}</button></div>${now}${next}
+    <button class="iconbtn" data-a="zen" title="Zen">${zenIcon()}</button></div>${now}${next}
     <div class="sec">Not placed</div>${UNPLACED.map(row).join('')}
-    <p class="stand">Rough stand-in for Today, only here to enter and leave Zen from. The ◔ in the header is the Zen button.</p></div>`;
+    <p class="stand">Rough stand-in for Today, only here to enter and leave Zen from. The round button in the header is the Zen button (${icon}, ${ICONS[icon][0]}).</p></div>`;
 }
 
 /* ===================== Z1 Ring ===================== */
@@ -309,7 +365,7 @@ function z1(p, { enter, slide }) {
     center = `<div class="z1over">☾</div>`;
   }
   const tasks = allTasks(p);
-  return `<div class="zen z1 ${enter ? 'enter' : ''}">${exitBtn}
+  return `<div class="zen z1 ${enter ? 'enter' : ''}">${exitBtn()}
     <div class="z1wrap" style="--h:${h}">${p.kind === 'over' ? '<div class="z1overring"></div>' : ''}<svg viewBox="0 0 100 100">${svg}</svg><div class="z1c">${center}</div></div>
     <button class="z1pill" data-a="open" title="Tasks">${dotsHTML(tasks)}</button>
     ${S.open ? `<div class="dim ${slide ? 'slide' : ''}" data-a="open"></div><div class="sheet ${slide ? 'slide' : ''}">${listHTML(p)}</div>` : ''}</div>`;
@@ -323,7 +379,7 @@ function cornerTasks(p, slide) {
     ${S.open ? `<div class="catch" data-a="open"></div><div class="z2panel ${slide ? 'slide' : ''}">${listHTML(p)}</div>` : ''}`;
 }
 const ringNum = (e) => `<div><span class="z1num c" data-ev="${e.id}" data-k="num"></span></div>`;
-function ring(mode) {
+function ring(mode, r3 = false) {
   return (p, { enter, slide }) => {
     let svg = '', center = '', tips = '', h = 195, cls = '';
     if (p.kind === 'now') {
@@ -347,10 +403,110 @@ function ring(mode) {
       svg = `<circle class="trk" cx="50" cy="50" r="${RR}" stroke-width="2.6"/><circle class="arc free" data-free data-k="arc" data-c="${C}" style="--C:${C}" cx="50" cy="50" r="${RR}" stroke-dasharray="${C}" stroke-width="2.6"/>`;
       center = `<div class="z1num free" data-free data-k="num"></div><div class="z1name">→ ${p.next.title}</div>`;
     } else center = `<div class="z1over">☾</div>`;
-    return `<div class="zen z1 ${enter ? 'enter' : ''}">${exitBtn}
-      <div class="z1wrap" style="--h:${h}">${p.kind === 'over' ? '<div class="z1overring"></div>' : ''}<svg viewBox="0 0 100 100">${svg}</svg><div class="z1c ${cls}">${center}</div>${tips}</div>
+    // the wrap carries the picked ring's colour, for the ripple when the Now changes
+    const wrapAttr = p.kind === 'now' ? `data-ev="${p.now[S.sel].id}" data-k="wrap"` : p.kind === 'free' ? 'data-free data-k="wrap"' : '';
+    return `<div class="zen z1 ${r3 ? 'r3' : ''} ${enter ? 'enter' : ''}">${exitBtn()}
+      <div class="z1wrap" style="--h:${h}" ${wrapAttr}>${p.kind === 'over' ? '<div class="z1overring"></div>' : ''}<svg viewBox="0 0 100 100">${svg}</svg><div class="z1c ${cls}">${center}</div>${tips}</div>
       ${cornerTasks(p, slide)}</div>`;
   };
+}
+
+/* ===================== round 3: C0–C4 = the R2 ring in five palettes ===================== */
+// colour maths: sRGB ⇄ OKLab ⇄ OKLCH, with chroma pulled in until the colour fits sRGB
+const toLin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const toGam = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+const hexRgb = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16) / 255);
+function rgbLab(rgb) {
+  const [r, g, b] = rgb.map(toLin);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+function labLin([L, a, b]) {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+}
+const lchLab = ([L, C, H]) => [L, C * Math.cos((H * Math.PI) / 180), C * Math.sin((H * Math.PI) / 180)];
+const labLch = ([L, a, b]) => [L, Math.hypot(a, b), ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360];
+const fits = (lin) => lin.every((c) => c >= -1e-4 && c <= 1 + 1e-4);
+function lchRgb([L, C, H]) {
+  let lo = 0, hi = C;
+  if (fits(labLin(lchLab([L, C, H])))) lo = C;
+  else for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; fits(labLin(lchLab([L, mid, H]))) ? (lo = mid) : (hi = mid); }
+  return labLin(lchLab([L, lo, H])).map((c) => toGam(clamp(c)));
+}
+const lch = (x) => (typeof x === 'string' ? labLch(rgbLab(hexRgb(x))) : x);
+function hslRgb(h, s, l) { s /= 100; l /= 100; const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return [0, 8, 4].map((n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))); }
+const css = (rgb) => `rgb(${rgb.map((c) => Math.round(clamp(c) * 255)).join(' ')})`;
+const lum = (rgb) => { const [r, g, b] = rgb.map(toLin); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (x, y) => { const [a, b] = [lum(x), lum(y)].sort((p, q) => q - p); return (a + 0.05) / (b + 0.05); };
+const lerp = (a, b, w) => a + (b - a) * w;
+
+const ZBG = { light: '#f3f1ec', dark: '#0f0f11' }, GHOST = { light: '#9a9aa0', dark: '#6e6e76' }, LINE = { light: '#e3e1dc', dark: '#33333a' };
+const CARD = { light: '#ffffff', dark: '#202023' }, MUTE = { light: '#6b6b70', dark: '#9a9aa2' };
+/* Each palette, per theme: calm (until the last quarter) → warm (the end), mixed through `mix`; `end` = the last 2 minutes (C3 only).
+   Colours are hex or OKLCH [L, C, H]. */
+const PAL = {
+  C0: { name: 'Prototype · HSL teal → amber', mix: 'hsl', light: { sat: 52, lt: 52 }, dark: { sat: 42, lt: 60 } },
+  C1: { name: 'Accent → warn · via grey', mix: 'oklab', light: { calm: '#2f6fde', warm: '#b5560d' }, dark: { calm: '#7aa5ff', warm: '#f0a35c' } },
+  C2: { name: 'Dusk · teal → violet → amber', mix: 'long', light: { calm: [0.6, 0.09, 195], warm: [0.66, 0.15, 60] }, dark: { calm: [0.76, 0.08, 195], warm: [0.8, 0.13, 70] } },
+  C3: { name: 'Steps · calm, amber, ember', mix: 'steps', light: { calm: [0.6, 0.09, 195], warm: [0.7, 0.15, 70], end: [0.6, 0.18, 38] }, dark: { calm: [0.76, 0.08, 195], warm: [0.8, 0.14, 72], end: [0.7, 0.17, 40] } },
+  C4: { name: 'Ink → ember · no colour until it warms', mix: 'oklab', light: { calm: [0.4, 0.02, 255], warm: [0.62, 0.17, 45] }, dark: { calm: [0.86, 0.015, 255], warm: [0.76, 0.15, 55] } },
+};
+/** The ring's colour (as sRGB 0…1): w = warmth, 0 calm … 1 warm over the Event's last quarter; end = its last 2 minutes. */
+function ringRgb(pal, th, w, end) {
+  const c = pal[th];
+  if (pal.mix === 'hsl') return hslRgb(195 + (28 - 195) * w, c.sat, c.lt);
+  if (pal.mix === 'steps') return lchRgb(lch(end ? c.end : w > 0 ? c.warm : c.calm));
+  const A = lch(c.calm), B = lch(c.warm);
+  if (pal.mix === 'long') {
+    const d = ((B[2] - A[2] + 540) % 360) - 180, dh = d > 0 ? d - 360 : d + 360; // the other way round the hue wheel
+    return lchRgb([lerp(A[0], B[0], w), lerp(A[1], B[1], w), (A[2] + dh * w + 360) % 360]);
+  }
+  const a = lchLab(A), b = lchLab(B);
+  return lchRgb(labLch(a.map((v, i) => lerp(v, b[i], w))));
+}
+/** An Event that isn't picked: its ring colour, 55% of the way to the background. */
+const fadeRgb = (rgb, th) => { const a = rgbLab(rgb), b = rgbLab(hexRgb(ZBG[th])); return labLin(a.map((v, i) => lerp(v, b[i], 0.55))).map((c) => toGam(clamp(c))); };
+const freeRgb = (th) => hexRgb(GHOST[th]);
+const theme = () => document.documentElement.dataset.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+/* ----- the compare sheet: every palette, light and dark, side by side ----- */
+const EV = 90; // a 90-minute Event, like Writing
+const STAGES = [ // [label, fraction left]
+  ['calm', 0.6], ['¼ left', 0.25], ['⅛ left', 0.125], ['1/16 left', 0.0625], ['2 min', 2 / EV],
+];
+const warmOf = (l) => clamp(1 - l / 0.25);
+function mini(rings, num, numRgb, bg) { // rings: [{rgb, left, r, w}]
+  const svg = rings.map(({ rgb, left: l, r, w }) => { const C = 2 * Math.PI * r;
+    return `<circle cx="50" cy="50" r="${r}" fill="none" stroke="${bg.line}" stroke-width="${w}"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${css(rgb)}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - l)}"/>`; }).join('');
+  return `<svg viewBox="0 0 100 100" width="68" height="68"><g transform="rotate(-90 50 50)">${svg}</g><text x="50" y="59" text-anchor="middle" font-size="26" font-weight="300" fill="${css(numRgb)}" font-family="system-ui">${num}</text></svg>`;
+}
+const cr = (rgb, th) => { const v = contrast(rgb, hexRgb(ZBG[th])); return `<b class="${v < 3 ? 'low' : ''}" title="number vs background">${v.toFixed(1)}:1</b>`; };
+function panel(key, th) {
+  const pal = PAL[key], bg = { line: LINE[th] };
+  const strip = Array.from({ length: 25 }, (_, i) => css(ringRgb(pal, th, i / 24, i === 24 && !!pal[th].end))).join(',');
+  const cells = STAGES.map(([lbl, l]) => {
+    const rgb = ringRgb(pal, th, warmOf(l), lbl === '2 min');
+    return `<div class="cell">${mini([{ rgb, left: l, r: 42, w: 6 }], Math.ceil(l * EV), rgb, bg)}${lbl}${cr(rgb, th)}</div>`;
+  });
+  const fr = freeRgb(th);
+  cells.push(`<div class="cell">${mini([{ rgb: fr, left: 0.6, r: 42, w: 3.4 }], 20, fr, bg)}Free${cr(fr, th)}</div>`);
+  const pk = ringRgb(pal, th, 0.5, false), other = fadeRgb(ringRgb(pal, th, 0, false), th);
+  cells.push(`<div class="cell">${mini([{ rgb: pk, left: 0.125, r: 42, w: 6 }, { rgb: other, left: 0.7, r: 32, w: 3.4 }], 11, pk, bg)}nested<b title="the faded ring vs background">${contrast(other, hexRgb(ZBG[th])).toFixed(1)}:1</b></div>`);
+  return `<div class="pan ${th}"><div>${th} · the last quarter, calm → warm</div><div class="strip" style="background:linear-gradient(90deg,${strip})"></div><div class="cells">${cells.join('')}</div></div>`;
+}
+function iconPanel(th) {
+  const keep = S.sel;
+  const cells = Object.entries(ICONS).map(([k, [lbl, f]]) => `<div class="cell" style="width:76px"><div class="ibtn" style="background:${CARD[th]};border:1px solid ${LINE[th]};color:${MUTE[th]}">${k === 'I4' ? f(false) : f()}</div>${k} ${lbl}</div>`);
+  S.sel = keep;
+  return `<div class="pan ${th}"><div>${th} · in Today's header</div><div class="cells" style="margin-top:8px">${cells.join('')}</div></div>`;
+}
+function renderCmp() {
+  const el = document.getElementById('cmp');
+  if (!el.classList.contains('open')) return;
+  el.innerHTML = `<p class="intro"><b>Compare sheet</b> (▦ or c closes). A 90-minute Event: the ring at each stage, its minutes in the ring's colour, and that number's contrast against Zen's background (red under 3:1, too faint for the big thin number). <i>Free</i> is the grey ring; <i>nested</i> is a picked ring with an Event that isn't picked faded inside it. Click a palette's name to show it.</p>`
+    + Object.keys(PAL).map((k) => `<div class="prow ${k === cur ? 'cur' : ''}"><h3><button data-dev="pick" data-x="${k}">${k} · ${PAL[k].name}</button></h3><div class="pans">${panel(k, 'light')}${panel(k, 'dark')}</div></div>`).join('')
+    + `<div class="prow"><h3>The Zen button (?icon=, the icon button on the dev bar)</h3><div class="pans">${iconPanel('light')}${iconPanel('dark')}</div></div>`;
 }
 
 /* ===================== Z2 Fill ===================== */
@@ -367,7 +523,7 @@ function z2(p, { enter, slide }) {
     pages = `<div class="page night"><div class="moon">☾</div></div>`;
   }
   const tasks = allTasks(p), pr = tasks.length ? tasks.filter((t) => S.done.has(t.id)).length / tasks.length : 0;
-  return `<div class="zen z2 ${enter ? 'enter' : ''}" data-swipe>${exitBtn}<div class="pages" style="--sel:${S.sel}">${pages}</div>${dots}${peek}
+  return `<div class="zen z2 ${enter ? 'enter' : ''}" data-swipe>${exitBtn()}<div class="pages" style="--sel:${S.sel}">${pages}</div>${dots}${peek}
     <button class="z2btn" data-a="open" title="Tasks" style="--p:${pr}"><span>${tasks.length ? '≡' : '·'}</span></button>
     ${S.open ? `<div class="catch" data-a="open"></div><div class="z2panel ${slide ? 'slide' : ''}">${listHTML(p)}</div>` : ''}</div>`;
 }
@@ -387,7 +543,7 @@ function z3(p, { enter, slide }) {
     return `<div class="lane ${sel ? 'sel' : ''}" ${nowHere >= 0 ? `data-a="sel" data-x="${nowHere}"` : ''}>${vis.filter((e) => e.lane === l).map(blk).join('')}</div>`;
   }).join('') || '<div class="empty"></div>';
   const tasks = allTasks(p);
-  return `<div class="zen z3 ${enter ? 'enter' : ''}">${exitBtn}<div class="wrap3" style="--h:${selEv ? hue(warmth(selEv, t)) : 195}">
+  return `<div class="zen z3 ${enter ? 'enter' : ''}">${exitBtn()}<div class="wrap3" style="--h:${selEv ? hue(warmth(selEv, t)) : 195}">
     <div class="cap">${selEv ? selEv.title : ''}</div>
     <div class="track"><div class="shade"></div>${laneHTML}<div class="nowline ${p.kind === 'over' ? 'end' : ''}" data-k="line"></div></div>
     <button class="z3fold" data-a="open" title="Tasks"><span class="chev ${S.open ? 'up' : ''}">▾</span>${dotsHTML(tasks)}</button>
@@ -395,10 +551,15 @@ function z3(p, { enter, slide }) {
 }
 
 /* ===================== render / update ===================== */
-const VARIANTS = { R1: ['Ring · tap to swap', ring('tap')], R2: ['Ring · names in centre', ring('list')], R3: ['Ring · names on rings', ring('tips')], Z1: ['Ring', z1], Z2: ['Fill', z2], Z3: ['Track', z3] };
+const VARIANTS = {
+  ...Object.fromEntries(Object.entries(PAL).map(([k, p]) => [k, [p.name, ring('list', true)]])),
+  R1: ['Ring · tap to swap', ring('tap')], R2: ['Ring · names in centre', ring('list')], R3: ['Ring · names on rings', ring('tips')], Z1: ['Ring', z1], Z2: ['Fill', z2], Z3: ['Track', z3],
+};
 const KEYS = Object.keys(VARIANTS);
 let cur = new URLSearchParams(location.search).get('variant');
-if (!VARIANTS[cur]) cur = 'R1';
+if (!VARIANTS[cur]) cur = 'C1';
+/** ← → cycle within the current round (C, R or Z). */
+function step(d) { const f = KEYS.filter((k) => k[0] === cur[0]), i = f.indexOf(cur); setVariant(f[(i + d + f.length) % f.length]); }
 let last = { key: null, phase: null, zen: null, variant: null, open: false };
 
 function structKey() {
@@ -413,15 +574,23 @@ function render() {
   last = { key: structKey(), phase: pk, zen: S.zen, variant: cur, open: S.open };
   document.getElementById('app').innerHTML = S.zen ? VARIANTS[cur][1](p, { enter, slide }) : todayHTML(p);
   document.getElementById('vlabel').textContent = `${cur} (${VARIANTS[cur][0]})`;
+  renderCmp();
   update();
 }
 function update() {
-  const t = S.t, p = phase(t);
+  const t = S.t, p = phase(t), th = theme();
+  // round 3 colours every ring; elsewhere only the live icon (I4) needs a palette, and borrows C1's
+  const pal = PAL[cur] ?? PAL.C1, colours = (el) => !!PAL[cur] || el.classList.contains('live');
   for (const el of document.querySelectorAll('#app [data-ev]')) {
     const e = byId[el.dataset.ev], l = left(e, t), live = e.s <= t && t < e.e;
     el.style.setProperty('--h', hue(warmth(e, t)));
     el.classList.toggle('ending', live && e.e - t <= 2);
     const k = el.dataset.k;
+    if (colours(el)) {
+      let rgb = ringRgb(pal, th, warmth(e, t), live && e.e - t <= 2);
+      if ((k === 'arc' && !el.classList.contains('sel')) || k === 'none') rgb = fadeRgb(rgb, th);
+      el.style.setProperty('--ring', css(rgb));
+    }
     if (k === 'arc') el.style.strokeDashoffset = +el.dataset.c * (1 - l);
     if (k === 'fill') el.style.height = `${l * 100}%`;
     if (k === 'num') el.innerHTML = `${fmtLeft(e.e - t)}<small style="font-size:.28em;margin-left:.15em">${unit(e.e - t)}</small>`;
@@ -437,6 +606,7 @@ function update() {
   }
   if (p.kind === 'free') for (const el of document.querySelectorAll('#app [data-free]')) {
     const pr = freeP(p, t), k = el.dataset.k;
+    if (colours(el)) el.style.setProperty('--ring', css(freeRgb(th)));
     if (k === 'arc') el.style.strokeDashoffset = +el.dataset.c * (1 - pr);
     if (k === 'fill') el.style.height = `${pr * 100}%`;
     if (k === 'num') el.innerHTML = `${fmtLeft(p.next.s - t)}<small style="font-size:.28em;margin-left:.15em">${unit(p.next.s - t)}</small>`;
@@ -448,11 +618,15 @@ function update() {
   const sl = document.getElementById('slider'); if (document.activeElement !== sl) sl.value = Math.floor(t);
   document.getElementById('speed').textContent = S.speed ? `▶ ${S.speed}×` : '⏸';
   document.getElementById('theme').textContent = `◑ ${document.documentElement.dataset.theme ?? 'auto'}`;
+  document.getElementById('iconb').textContent = `icon ${icon}`;
   const ps = document.getElementById('pstate');
   if (ps.classList.contains('open')) ps.textContent = JSON.stringify({
     variant: cur, zen: S.zen, time: hm(t), speed: S.speed, phase: p.kind,
     now: p.kind === 'now' ? p.now.map((e, i) => ({ event: e.title, picked: i === S.sel, minutesLeft: +(e.e - t).toFixed(1), left: +left(e, t).toFixed(3), warmth: +warmth(e, t).toFixed(2), hue: hue(warmth(e, t)), ending: e.e - t <= 2 })) : undefined,
     free: p.kind === 'free' ? { next: p.next.title, from: hm(p.from), minutesUntil: +(p.next.s - t).toFixed(1), filled: +freeP(p, t).toFixed(3) } : undefined,
+    colour: PAL[cur] && p.kind === 'now' ? (() => { const e = p.now[S.sel], rgb = ringRgb(PAL[cur], th, warmth(e, t), e.e - t <= 2);
+      return { palette: `${cur} ${PAL[cur].name}`, theme: th, ring: css(rgb), numberContrast: +contrast(rgb, hexRgb(ZBG[th])).toFixed(2) }; })() : undefined,
+    icon: `${icon} ${ICONS[icon][0]}`,
     taskList: { open: S.open, tasks: allTasks(p).map((x) => (S.done.has(x.id) ? '☑ ' : '☐ ') + x.title) },
   }, null, 1);
 }
@@ -470,9 +644,12 @@ function skip() {
 document.addEventListener('click', (ev) => {
   const dev = ev.target.closest('[data-dev]');
   if (dev) {
-    const k = dev.dataset.dev, i = KEYS.indexOf(cur);
-    if (k === 'prev') return setVariant(KEYS[(i + KEYS.length - 1) % KEYS.length]);
-    if (k === 'next') return setVariant(KEYS[(i + 1) % KEYS.length]);
+    const k = dev.dataset.dev;
+    if (k === 'prev') return step(-1);
+    if (k === 'next') return step(1);
+    if (k === 'pick') { document.getElementById('cmp').classList.remove('open'); return setVariant(dev.dataset.x); }
+    if (k === 'cmp') document.getElementById('cmp').classList.toggle('open');
+    if (k === 'icon') { const ks = Object.keys(ICONS); icon = ks[(ks.indexOf(icon) + 1) % ks.length]; const u = new URL(location); u.searchParams.set('icon', icon); history.replaceState(null, '', u); }
     if (k === 'back') S.t = Math.max(T(6), S.t - 15);
     if (k === 'fwd') S.t = Math.min(T(23, 30), S.t + 15);
     if (k === 'skip') skip();
@@ -506,12 +683,13 @@ document.addEventListener('pointerup', (ev) => {
 document.getElementById('slider').addEventListener('input', (ev) => { S.t = +ev.target.value; render(); });
 document.addEventListener('keydown', (ev) => {
   if (ev.target.closest('input,textarea,[contenteditable]')) return;
-  const i = KEYS.indexOf(cur);
-  if (ev.key === 'ArrowLeft') setVariant(KEYS[(i + KEYS.length - 1) % KEYS.length]);
-  if (ev.key === 'ArrowRight') setVariant(KEYS[(i + 1) % KEYS.length]);
+  if (ev.key === 'ArrowLeft') step(-1);
+  if (ev.key === 'ArrowRight') step(1);
+  if (ev.key === 'c') { document.getElementById('cmp').classList.toggle('open'); renderCmp(); }
   if (ev.key === 'h') document.getElementById('pbar').classList.toggle('hide');
   if (ev.key === 'Escape') { if (S.open) S.open = false; else if (S.zen) S.zen = false; render(); }
 });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
 reset();
 render();
 setInterval(tick, 100);
