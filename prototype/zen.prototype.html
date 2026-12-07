@@ -1,0 +1,461 @@
+<!doctype html>
+<!--
+  PROTOTYPE: throwaway, never merged.
+  Answers wayfinder ticket "How should Zen look and behave?" (#44, map "Wayfinder: Zen" #43).
+  Three structurally different Zen screens on a rough stand-in for Today (?variant=Z1|Z2|Z3, ← → to cycle):
+     Z1 Ring  : a ring drains clockwise around a big time-left number; the Event name is small underneath.
+                Several Now Events = rings inside rings (tap one to pick it). Tasks: a small pill of dots
+                (one per Task, filled = done) opening a bottom sheet.
+     Z2 Fill  : the whole screen is the timer: a colour level that sinks. No number, no name until you tap
+                (shows both for ~2.5 s). Free time is a sand level rising toward the Next Event. Several Now
+                Events = full-screen pages you swipe between (dots at the top). Tasks: a round corner button
+                with a mini done-ring, opening a floating panel over the fill.
+     Z3 Track : the Event is a block sliding left past a fixed "now" line; what's left of it is what's right of
+                the line; its name sits above the line. The Next Event approaches as a dashed ghost (2-hour window). Several Now Events = stacked lanes (tap
+                one to pick it). Tasks: a chevron + dots under the track, unfolding inline.
+  Shared by all three (settled while charting): calm → warm colour over the last quarter of an Event; a cue in
+  the last 2 minutes; a cue when the Now changes (Event ends, next begins, Free starts, day over); tick and
+  untick only; enter with the ◔ button in Today's header, leave with the same button or Esc (Esc closes an open
+  Task list first).
+  Open the file in a browser. No build, no persistence; ↺ resets. ?t=HH:MM sets the clock.
+  Dev bar: the slider scrubs the clock, ⏭ jumps to just before the next change and plays at 60×, ▶ cycles
+  speed (pause / 1× / 60× / 600×), ◑ forces light/dark, 📱 phone width, { } shows state, h hides the bar.
+  Sample day (Mon 7 Dec): Breakfast 08:00–08:30 · Deep work 09:00–10:30 with Standup 10:00–10:15 on top ·
+  Free 10:30–11:00 · Gym 11:00–12:00 then Lunch 12:00–12:45 back to back (Lunch has no Tasks) · Free ·
+  Writing 14:00–15:30 with Call with the bank 15:00–15:20 on top · Evening walk 18:00–18:30 · day over.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · Zen</title>
+<style>
+  :root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--mute:#6b6b70;--line:#e3e1dc;--accent:#2f6fde;--accent-soft:#e6eefc;--warn:#b5560d;--ok:#2f8a4c;--ghost:#9a9aa0;
+        --zen-bg:#f3f1ec;--lt:52%;--lt2:66%;--sat:52%;--sand:hsl(38 26% 84%);color-scheme:light}
+  @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#161618;--card:#202023;--ink:#ececee;--mute:#9a9aa2;--line:#33333a;--accent:#7aa5ff;--accent-soft:#22304d;--warn:#f0a35c;--ok:#6fcf8f;--ghost:#6e6e76;
+        --zen-bg:#0f0f11;--lt:60%;--lt2:34%;--sat:42%;--sand:hsl(38 12% 22%);color-scheme:dark}}
+  :root[data-theme=dark]{--bg:#161618;--card:#202023;--ink:#ececee;--mute:#9a9aa2;--line:#33333a;--accent:#7aa5ff;--accent-soft:#22304d;--warn:#f0a35c;--ok:#6fcf8f;--ghost:#6e6e76;
+        --zen-bg:#0f0f11;--lt:60%;--lt2:34%;--sat:42%;--sand:hsl(38 12% 22%);color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  button{font:inherit;color:inherit;cursor:pointer}
+  #frame{position:relative;margin:0 auto;min-height:100vh;height:100vh;overflow:auto}
+  body.phone #frame{max-width:390px;border-left:1px dashed var(--line);border-right:1px dashed var(--line)}
+  .mute{color:var(--mute)} .small{font-size:12.5px}
+  .c{color:hsl(var(--h) var(--sat) var(--lt))}
+
+  /* ---------- rough Today stand-in ---------- */
+  .today{max-width:640px;margin:0 auto;padding:16px 16px 120px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  h1{font-size:20px;margin:8px 0 12px} h1 .mute{font-weight:400}
+  .iconbtn{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;padding:0;color:var(--mute)}
+  .iconbtn:hover{color:var(--ink)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+  .lbl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+  .big{font-size:22px;font-weight:650;margin:2px 0 6px}
+  .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-bottom:6px}
+  .bar>div{height:100%;background:var(--accent)}
+  .sec{margin:18px 0 6px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--mute)}
+  .row{display:flex;gap:9px;align-items:center;padding:5px 0;width:100%;background:none;border:0;text-align:left}
+  .tick{flex:none;width:18px;height:18px;border:1.5px solid var(--mute);border-radius:5px;display:grid;place-items:center;font-size:12px;line-height:1}
+  .row.done .tick{background:var(--ok);border-color:var(--ok);color:#fff}
+  .row.done .t{color:var(--mute);text-decoration:line-through}
+  .stand{margin-top:24px;font-size:12px;color:var(--ghost)}
+
+  /* ---------- shared Zen ---------- */
+  .zen{position:absolute;inset:0;background:var(--zen-bg);overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;user-select:none}
+  .zx{position:absolute;top:14px;right:14px;z-index:5;opacity:.55;background:transparent}
+  .zx:hover{opacity:1}
+  .dots{display:inline-flex;gap:4px;align-items:center}
+  .dot{width:7px;height:7px;border-radius:50%;border:1.4px solid currentColor;opacity:.7}
+  .dot.on{background:currentColor;opacity:1}
+  .grp{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:10px 0 2px}
+  .grp:first-child{margin-top:0}
+  .none{color:var(--ghost);font-size:13px;padding:4px 0}
+  @keyframes breathe{50%{opacity:.4}}
+  @keyframes fadein{from{opacity:0}}
+  @keyframes slideup{from{transform:translateY(100%)}}
+
+  /* ---------- Z1 Ring ---------- */
+  .z1wrap{position:relative;width:min(72vw,56vh,400px);aspect-ratio:1}
+  .z1wrap svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+  .z1 circle{fill:none}
+  .z1 .trk{stroke:var(--line)}
+  .z1 .arc{stroke:hsl(var(--h) var(--sat) var(--lt));stroke-linecap:round;transition:stroke-dashoffset .5s linear,stroke 1.5s;cursor:pointer}
+  .z1 .arc:not(.sel){opacity:.55}
+  .z1 .arc.free{stroke:var(--ghost);opacity:.7}
+  .z1 .arc.ending{animation:breathe 1.6s ease-in-out infinite}
+  .z1.enter .arc{animation:refill 1.4s cubic-bezier(.2,.7,.2,1)}
+  @keyframes refill{from{stroke-dashoffset:var(--C)}}
+  .z1wrap::after{content:'';position:absolute;inset:0;border-radius:50%;border:3px solid hsl(var(--h) var(--sat) var(--lt));opacity:0;pointer-events:none}
+  .z1.enter .z1wrap::after{animation:ripple 1.6s ease-out}
+  @keyframes ripple{from{opacity:.7;transform:scale(.92)}to{opacity:0;transform:scale(1.3)}}
+  .z1c{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
+  .z1num{font-size:clamp(44px,13vw,92px);font-weight:250;font-variant-numeric:tabular-nums;line-height:1}
+  .z1num.free{color:var(--ghost)}
+  .z1name{font-size:13px;color:var(--mute);margin-top:4px}
+  .z1over{font-size:64px;color:var(--ghost);opacity:.7}
+  .z1overring{position:absolute;inset:12%;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--ghost) 18%,transparent),transparent 70%)}
+  .z1pill{position:absolute;bottom:86px;left:50%;transform:translateX(-50%);border:1px solid var(--line);background:var(--card);border-radius:20px;padding:7px 12px;color:var(--mute)}
+  .dim{position:absolute;inset:0;background:rgba(0,0,0,.28);z-index:6}
+  .sheet{position:absolute;left:0;right:0;bottom:0;z-index:7;background:var(--card);border-radius:18px 18px 0 0;padding:10px 18px 96px;max-height:62%;overflow:auto;box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+  .sheet::before{content:'';display:block;width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
+  .sheet.slide{animation:slideup .28s cubic-bezier(.2,.8,.2,1)}
+  .dim.slide{animation:fadein .28s}
+
+  /* ---------- Z2 Fill ---------- */
+  .z2 .pages{position:absolute;inset:0;display:flex;transition:transform .35s cubic-bezier(.2,.8,.2,1);transform:translateX(calc(var(--sel) * -100%))}
+  .z2 .page{flex:none;width:100%;height:100%;position:relative}
+  .z2 .fill{position:absolute;left:0;right:0;bottom:0;background:hsl(var(--h) var(--sat) var(--lt2));transition:height .6s linear,background-color 2s}
+  .z2 .fill::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:hsl(var(--h) var(--sat) var(--lt));opacity:.8}
+  .z2 .fill.sand{background:var(--sand)} .z2 .fill.sand::before{background:var(--ghost);opacity:.4}
+  .z2 .fill.ending{animation:breathe 1.6s ease-in-out infinite}
+  .z2.enter .fill{animation:rise 1.8s cubic-bezier(.2,.7,.2,1)}
+  @keyframes rise{from{height:0}}
+  .z2 .night{background:linear-gradient(#1d2033,#0c0d16);display:grid;place-items:center}
+  .z2 .moon{font-size:56px;color:#c9cbe0;opacity:.6}
+  .z2.enter .night{animation:fadein 2.5s}
+  .z2 .pdots{position:absolute;top:22px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:3}
+  .z2 .pdots button{width:9px;height:9px;padding:0;border-radius:50%;border:0;background:var(--ink);opacity:.25}
+  .z2 .pdots button.on{opacity:.75}
+  .z2 .peek{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);z-index:4;background:color-mix(in srgb,var(--card) 85%,transparent);border-radius:14px;padding:10px 16px;text-align:center;animation:peek 2.6s forwards;pointer-events:none;backdrop-filter:blur(6px)}
+  .z2 .peek b{display:block;font-size:34px;font-weight:300;font-variant-numeric:tabular-nums}
+  @keyframes peek{0%{opacity:0}10%{opacity:1}80%{opacity:1}100%{opacity:0}}
+  .z2btn{position:absolute;right:18px;bottom:86px;z-index:5;width:46px;height:46px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;
+         background:conic-gradient(var(--ok) calc(var(--p) * 1turn),color-mix(in srgb,var(--ink) 18%,transparent) 0);box-shadow:0 2px 10px rgba(0,0,0,.15)}
+  .z2btn span{width:36px;height:36px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:15px;color:var(--mute)}
+  .z2panel{position:absolute;right:16px;bottom:142px;z-index:7;width:min(320px,calc(100% - 32px));max-height:55%;overflow:auto;background:var(--card);border-radius:16px;padding:12px 16px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+  .z2panel.slide{animation:pop .22s cubic-bezier(.2,.8,.2,1);transform-origin:bottom right}
+  @keyframes pop{from{opacity:0;transform:scale(.85)}}
+  .z2 .catch{position:absolute;inset:0;z-index:6}
+
+  /* ---------- Z3 Track ---------- */
+  .z3 .wrap3{width:min(92%,760px)}
+  .z3 .track{position:relative;overflow:hidden;padding:14px 0}
+  .z3 .lane{position:relative;height:44px;margin:6px 0}
+  .z3 .lane.sel{height:112px}
+  .z3 .lane[data-a]{cursor:pointer}
+  .z3 .blk{position:absolute;top:0;bottom:0;border-radius:14px;background:hsl(var(--h) var(--sat) var(--lt));color:#fff;display:flex;align-items:center;padding:0 14px;white-space:nowrap;overflow:hidden;font-size:13.5px;font-weight:550;transition:left .5s linear,background-color 1.5s}
+  .z3 .lane:not(.sel) .blk.now{opacity:.55}
+  .z3 .blk.next{background:transparent;border:2px dashed var(--line);color:var(--mute);font-weight:400}
+  .z3 .blk.past{background:var(--ghost);opacity:.35}
+  .z3 .blk.ending{animation:breathe 1.6s ease-in-out infinite}
+  .z3 .shade{position:absolute;left:0;top:0;bottom:0;width:18%;background:color-mix(in srgb,var(--zen-bg) 72%,transparent);z-index:2;pointer-events:none}
+  .z3 .nowline{position:absolute;left:18%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink);opacity:.45;z-index:3;transition:background-color 1s}
+  .z3 .nowline::before{content:'';position:absolute;top:0;left:-4px;width:10px;height:10px;border-radius:50%;background:inherit}
+  .z3 .nowline.ending{background:hsl(var(--h) var(--sat) var(--lt));opacity:.9;box-shadow:0 0 12px hsl(var(--h) var(--sat) var(--lt))}
+  .z3.enter .nowline{animation:linepulse 1.4s ease-out}
+  @keyframes linepulse{0%{opacity:1;box-shadow:0 0 0 0 var(--ink)}40%{box-shadow:0 0 18px 4px var(--ink)}100%{opacity:.45}}
+  .z3 .nowline.end{top:auto;bottom:50%;height:16px;width:16px;border-radius:50%;margin:0 0 -8px -8px;opacity:.5}
+  .z3 .nowline.end::before{display:none}
+  .z3 .empty{height:112px}
+  .z3 .cap{margin-left:18%;transform:translateX(-50%);display:inline-block;font-size:13px;color:var(--mute);height:18px}
+  .z3fold{margin:10px 0 0 18%;transform:translateX(-50%);border:0;background:transparent;color:var(--mute);display:inline-flex;gap:8px;align-items:center;padding:6px 10px;border-radius:14px}
+  .z3fold:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+  .z3 .chev{display:inline-block;transition:transform .2s;font-size:12px}
+  .z3 .chev.up{transform:rotate(180deg)}
+  .z3 .fold{margin:6px 0 0 calc(18% - 10px);max-width:360px;overflow:hidden}
+  .z3 .fold.slide{animation:unfold .3s ease-out}
+  @keyframes unfold{from{max-height:0;opacity:0}to{max-height:400px;opacity:1}}
+
+  /* ---------- dev bar: not part of the design ---------- */
+  #pbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:50;display:flex;gap:4px;align-items:center;background:#111;color:#fff;border-radius:30px;padding:6px 8px;box-shadow:0 6px 24px rgba(0,0,0,.35);font:13px system-ui;white-space:nowrap;max-width:96vw;overflow-x:auto}
+  #pbar.hide{display:none}
+  #pbar button{background:#2a2a2e;border:0;color:#fff;border-radius:20px;padding:5px 10px}
+  #pbar button:hover{background:#3a3a40}
+  #pbar .vl{padding:0 8px;font-weight:600;min-width:110px;text-align:center}
+  #pbar .sep{width:1px;height:18px;background:#444;margin:0 4px}
+  #pbar input{width:140px;accent-color:#7aa5ff}
+  #pstate{position:fixed;left:12px;bottom:70px;width:min(420px,92vw);max-height:55vh;overflow:auto;background:#111;color:#cfe;font:11.5px/1.35 ui-monospace,monospace;padding:10px;border-radius:10px;z-index:49;display:none;white-space:pre}
+  #pstate.open{display:block}
+</style>
+</head>
+<body>
+<div id="frame"><div id="app"></div></div>
+<pre id="pstate"></pre>
+<div id="pbar">
+  <button data-dev="prev" title="Previous variant (←)">←</button>
+  <span class="vl" id="vlabel"></span>
+  <button data-dev="next" title="Next variant (→)">→</button>
+  <span class="sep"></span>
+  <span id="clock" style="padding:0 4px;font-variant-numeric:tabular-nums"></span>
+  <input id="slider" type="range" min="360" max="1410" step="1" title="Scrub the clock">
+  <button data-dev="back" title="Clock back 15 min">−15</button>
+  <button data-dev="fwd" title="Clock forward 15 min">+15</button>
+  <button data-dev="skip" title="Jump to just before the next change, play 60×">⏭</button>
+  <button data-dev="speed" id="speed" title="Pause / 1× / 60× / 600×"></button>
+  <span class="sep"></span>
+  <button data-dev="theme" id="theme" title="Auto / light / dark"></button>
+  <button data-dev="phone" title="Toggle phone-width frame">📱</button>
+  <button data-dev="state" title="Show state">{ }</button>
+  <button data-dev="reset" title="Reset sample data">↺</button>
+</div>
+
+<script>
+/* ===================== sample day ===================== */
+const T = (h, m = 0) => h * 60 + m;
+const hm = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const EVENTS = [
+  { id: 'e1', title: 'Breakfast', s: T(8), e: T(8, 30), tasks: [{ id: 't1', title: 'Vitamins' }] },
+  { id: 'e2', title: 'Deep work', s: T(9), e: T(10, 30), tasks: [{ id: 't2', title: 'Draft the intro' }, { id: 't3', title: 'Fix the login bug' }, { id: 't4', title: 'Review the open PR' }] },
+  { id: 'e3', title: 'Standup', s: T(10), e: T(10, 15), tasks: [{ id: 't5', title: 'Share yesterday’s update' }] },
+  { id: 'e4', title: 'Gym', s: T(11), e: T(12), tasks: [{ id: 't6', title: 'Pack the bag' }, { id: 't7', title: 'Stretch' }] },
+  { id: 'e5', title: 'Lunch', s: T(12), e: T(12, 45), tasks: [] },
+  { id: 'e6', title: 'Writing', s: T(14), e: T(15, 30), tasks: [{ id: 't8', title: 'Outline chapter 3' }, { id: 't9', title: 'Edit chapter 2' }] },
+  { id: 'e7', title: 'Call with the bank', s: T(15), e: T(15, 20), tasks: [{ id: 't10', title: 'Have the account number ready' }] },
+  { id: 'e8', title: 'Evening walk', s: T(18), e: T(18, 30), tasks: [] },
+];
+const UNPLACED = [{ id: 'u1', title: 'Buy milk' }, { id: 'u2', title: 'Call mum' }, { id: 'u3', title: 'Pay rent' }];
+const byId = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
+// lanes for Z3: greedy, so Events on top of each other sit in separate lanes
+{ const ends = []; for (const e of [...EVENTS].sort((a, b) => a.s - b.s)) { let i = ends.findIndex((x) => x <= e.s); if (i < 0) i = ends.push(0) - 1; ends[i] = e.e; e.lane = i; } }
+
+let S;
+function reset() {
+  const q = new URLSearchParams(location.search).get('t');
+  const m = q && /^(\d{1,2}):(\d{2})$/.exec(q);
+  S = { t: m ? T(+m[1], +m[2]) : T(9, 40), zen: true, done: new Set(['t2']), open: false, sel: 0, speed: 1, peek: 0 };
+}
+
+/* ===================== derived ===================== */
+function phase(t) {
+  const now = EVENTS.filter((e) => e.s <= t && t < e.e).sort((a, b) => a.s - b.s);
+  if (now.length) return { kind: 'now', now };
+  const next = EVENTS.filter((e) => e.s > t).sort((a, b) => a.s - b.s)[0];
+  if (next) return { kind: 'free', next, from: Math.max(T(6), ...EVENTS.filter((e) => e.e <= t).map((e) => e.e)) };
+  return { kind: 'over' };
+}
+const phaseKey = (p) => p.kind + ':' + (p.kind === 'now' ? p.now.map((e) => e.id).join() : p.kind === 'free' ? p.next.id : '');
+const left = (e, t) => clamp((e.e - t) / (e.e - e.s));
+const warmth = (e, t) => clamp(1 - left(e, t) / 0.25);          // 0 calm … 1 warm over the last quarter
+const hue = (w) => Math.round(195 + (28 - 195) * w);              // teal-blue → amber
+const freeP = (p, t) => clamp((t - p.from) / (p.next.s - p.from));
+const fmtLeft = (m) => { m = Math.ceil(m); return m < 60 ? `${m}` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
+const unit = (m) => (Math.ceil(m) < 60 ? 'min' : 'h');
+function clampSel(p) { const n = p.kind === 'now' ? p.now.length : 1; if (S.sel >= n) S.sel = 0; }
+/** The Task list Zen folds away: the Now Event(s)' Tasks (the picked one first); when Free or the day is over, the unplaced ones. */
+function groups(p) {
+  if (p.kind !== 'now') return [{ title: 'Not placed', tasks: UNPLACED }];
+  const evs = [p.now[S.sel], ...p.now.filter((_, i) => i !== S.sel)];
+  return evs.map((e) => ({ title: e.title, tasks: e.tasks }));
+}
+const allTasks = (p) => groups(p).flatMap((g) => g.tasks);
+const peekOn = () => Date.now() - S.peek < 2600;
+function visIds() { // Z3: Now Event(s), the next one, anything that ended in the last 40 min
+  const t = S.t, p = phase(t), nowIds = p.kind === 'now' ? p.now.map((e) => e.id) : [];
+  const nextS = Math.min(...EVENTS.filter((e) => e.s > t).map((e) => e.s));
+  return EVENTS.filter((e) => nowIds.includes(e.id) || e.s === nextS || (e.e <= t && e.e > t - 40)).map((e) => e.id);
+}
+
+/* ===================== bits ===================== */
+const ZEN_ICON = `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2A8 8 0 0 1 18 10L10 10Z" fill="currentColor"/></svg>`;
+const exitBtn = `<button class="iconbtn zx" data-a="zen" title="Leave Zen (Esc)">${ZEN_ICON}</button>`;
+const row = (t) => `<button class="row ${S.done.has(t.id) ? 'done' : ''}" data-a="tick" data-x="${t.id}"><span class="tick">${S.done.has(t.id) ? '✓' : ''}</span><span class="t">${t.title}</span></button>`;
+function listHTML(p) {
+  const gs = groups(p), heads = gs.length > 1 || p.kind !== 'now';
+  return gs.map((g) => (heads ? `<div class="grp">${g.title}</div>` : '') + (g.tasks.length ? g.tasks.map(row).join('') : `<div class="none">Nothing placed</div>`)).join('');
+}
+const dotsHTML = (tasks) => `<span class="dots">${tasks.length ? tasks.slice(0, 8).map((t) => `<span class="dot ${S.done.has(t.id) ? 'on' : ''}"></span>`).join('') : '<span class="dot" style="opacity:.3"></span>'}</span>`;
+
+/* ===================== Today stand-in ===================== */
+function todayHTML(p) {
+  const t = S.t;
+  const now = p.kind === 'now'
+    ? p.now.map((e) => `<div class="card"><div class="lbl">Now · ${hm(e.s)}–${hm(e.e)} · ${Math.ceil(e.e - t)} min left</div><div class="big">${e.title}</div>
+        <div class="bar"><div style="width:${Math.round((1 - left(e, t)) * 100)}%"></div></div>${e.tasks.map(row).join('') || '<div class="none">Nothing placed</div>'}</div>`).join('')
+    : `<div class="card"><div class="lbl">Now</div><div class="big">Free</div><div class="mute">No Event right now.</div></div>`;
+  const nx = EVENTS.filter((e) => e.s > t).sort((a, b) => a.s - b.s)[0];
+  const next = nx ? `<div class="card"><div class="lbl">Next · ${hm(nx.s)} (in ${Math.ceil(nx.s - t)} min)</div><div style="font-weight:600">${nx.title}</div></div>` : '';
+  return `<div class="today"><div class="top"><h1>Today <span class="mute">· Mon 7 Dec</span></h1>
+    <button class="iconbtn" data-a="zen" title="Zen">${ZEN_ICON}</button></div>${now}${next}
+    <div class="sec">Not placed</div>${UNPLACED.map(row).join('')}
+    <p class="stand">Rough stand-in for Today, only here to enter and leave Zen from. The ◔ in the header is the Zen button.</p></div>`;
+}
+
+/* ===================== Z1 Ring ===================== */
+function z1(p, { enter, slide }) {
+  const R = 46, gap = 8;
+  let svg = '', center = '', h = 195;
+  if (p.kind === 'now') {
+    p.now.forEach((e, i) => {
+      const r = R - i * gap, C = 2 * Math.PI * r, sel = i === S.sel, w = sel ? 5 : 2.6;
+      svg += `<circle class="trk" cx="50" cy="50" r="${r}" stroke-width="${w}"/>
+        <circle class="arc ${sel ? 'sel' : ''}" data-ev="${e.id}" data-k="arc" data-c="${C}" style="--C:${C}" cx="50" cy="50" r="${r}" stroke-dasharray="${C}" stroke-width="${w}" data-a="sel" data-x="${i}"/>`;
+    });
+    const e = p.now[S.sel]; h = hue(warmth(e, S.t));
+    center = `<div><span class="z1num c" data-ev="${e.id}" data-k="num"></span></div><div class="z1name">${e.title}</div>`;
+  } else if (p.kind === 'free') {
+    const C = 2 * Math.PI * R;
+    svg = `<circle class="trk" cx="50" cy="50" r="${R}" stroke-width="2.6"/><circle class="arc free" data-free data-k="arc" data-c="${C}" style="--C:${C}" cx="50" cy="50" r="${R}" stroke-dasharray="${C}" stroke-width="2.6"/>`;
+    center = `<div class="z1num free" data-free data-k="num"></div><div class="z1name">→ ${p.next.title}</div>`;
+  } else {
+    center = `<div class="z1over">☾</div>`;
+  }
+  const tasks = allTasks(p);
+  return `<div class="zen z1 ${enter ? 'enter' : ''}">${exitBtn}
+    <div class="z1wrap" style="--h:${h}">${p.kind === 'over' ? '<div class="z1overring"></div>' : ''}<svg viewBox="0 0 100 100">${svg}</svg><div class="z1c">${center}</div></div>
+    <button class="z1pill" data-a="open" title="Tasks">${dotsHTML(tasks)}</button>
+    ${S.open ? `<div class="dim ${slide ? 'slide' : ''}" data-a="open"></div><div class="sheet ${slide ? 'slide' : ''}">${listHTML(p)}</div>` : ''}</div>`;
+}
+
+/* ===================== Z2 Fill ===================== */
+function z2(p, { enter, slide }) {
+  let pages = '', dots = '', peek = '';
+  if (p.kind === 'now') {
+    pages = p.now.map((e) => `<div class="page"><div class="fill" data-ev="${e.id}" data-k="fill"></div></div>`).join('');
+    if (p.now.length > 1) dots = `<div class="pdots">${p.now.map((_, i) => `<button class="${i === S.sel ? 'on' : ''}" data-a="sel" data-x="${i}"></button>`).join('')}</div>`;
+    if (peekOn()) { const e = p.now[S.sel]; peek = `<div class="peek">${e.title}<b>${fmtLeft(e.e - S.t)} <small>${unit(e.e - S.t)}</small></b></div>`; }
+  } else if (p.kind === 'free') {
+    pages = `<div class="page"><div class="fill sand" data-free data-k="fill"></div></div>`;
+    if (peekOn()) peek = `<div class="peek">→ ${p.next.title}<b>${fmtLeft(p.next.s - S.t)} <small>${unit(p.next.s - S.t)}</small></b></div>`;
+  } else {
+    pages = `<div class="page night"><div class="moon">☾</div></div>`;
+  }
+  const tasks = allTasks(p), pr = tasks.length ? tasks.filter((t) => S.done.has(t.id)).length / tasks.length : 0;
+  return `<div class="zen z2 ${enter ? 'enter' : ''}" data-swipe>${exitBtn}<div class="pages" style="--sel:${S.sel}">${pages}</div>${dots}${peek}
+    <button class="z2btn" data-a="open" title="Tasks" style="--p:${pr}"><span>${tasks.length ? '≡' : '·'}</span></button>
+    ${S.open ? `<div class="catch" data-a="open"></div><div class="z2panel ${slide ? 'slide' : ''}">${listHTML(p)}</div>` : ''}</div>`;
+}
+
+/* ===================== Z3 Track ===================== */
+const NOWX = 18, PPM = 82 / 120; // now line at 18% of the width; the next 2 hours fill the rest
+function z3(p, { enter, slide }) {
+  const t = S.t, vis = visIds().map((id) => byId[id]);
+  const nowIds = p.kind === 'now' ? p.now.map((e) => e.id) : [];
+  const selEv = p.kind === 'now' ? p.now[S.sel] : null;
+  const lanes = [...new Set(vis.map((e) => e.lane))].sort();
+  const blk = (e) => nowIds.includes(e.id) ? `<div class="blk now" data-ev="${e.id}" data-k="blk"></div>`
+    : `<div class="blk ${e.e <= t ? 'past' : 'next'}" data-ev="${e.id}" data-k="blk"><span>${e.title}</span></div>`;
+  const laneHTML = lanes.map((l) => {
+    const nowHere = p.kind === 'now' ? p.now.findIndex((e) => e.lane === l) : -1;
+    const sel = selEv ? selEv.lane === l : l === 0;
+    return `<div class="lane ${sel ? 'sel' : ''}" ${nowHere >= 0 ? `data-a="sel" data-x="${nowHere}"` : ''}>${vis.filter((e) => e.lane === l).map(blk).join('')}</div>`;
+  }).join('') || '<div class="empty"></div>';
+  const tasks = allTasks(p);
+  return `<div class="zen z3 ${enter ? 'enter' : ''}">${exitBtn}<div class="wrap3" style="--h:${selEv ? hue(warmth(selEv, t)) : 195}">
+    <div class="cap">${selEv ? selEv.title : ''}</div>
+    <div class="track"><div class="shade"></div>${laneHTML}<div class="nowline ${p.kind === 'over' ? 'end' : ''}" data-k="line"></div></div>
+    <button class="z3fold" data-a="open" title="Tasks"><span class="chev ${S.open ? 'up' : ''}">▾</span>${dotsHTML(tasks)}</button>
+    ${S.open ? `<div class="fold ${slide ? 'slide' : ''}">${listHTML(p)}</div>` : ''}</div></div>`;
+}
+
+/* ===================== render / update ===================== */
+const VARIANTS = { Z1: ['Ring', z1], Z2: ['Fill', z2], Z3: ['Track', z3] };
+const KEYS = Object.keys(VARIANTS);
+let cur = new URLSearchParams(location.search).get('variant');
+if (!VARIANTS[cur]) cur = 'Z1';
+let last = { key: null, phase: null, zen: null, variant: null, open: false };
+
+function structKey() {
+  const p = phase(S.t); clampSel(p);
+  return JSON.stringify([cur, S.zen, phaseKey(p), [...S.done].sort(), S.open, S.sel, S.zen ? 0 : Math.floor(S.t), S.zen && cur === 'Z3' ? visIds() : 0, peekOn()]);
+}
+function render() {
+  const p = phase(S.t); clampSel(p);
+  const pk = phaseKey(p);
+  const enter = last.phase !== null && pk !== last.phase && S.zen && last.zen && last.variant === cur;
+  const slide = S.open && !last.open;
+  last = { key: structKey(), phase: pk, zen: S.zen, variant: cur, open: S.open };
+  document.getElementById('app').innerHTML = S.zen ? VARIANTS[cur][1](p, { enter, slide }) : todayHTML(p);
+  document.getElementById('vlabel').textContent = `${cur} (${VARIANTS[cur][0]})`;
+  update();
+}
+function update() {
+  const t = S.t, p = phase(t);
+  for (const el of document.querySelectorAll('#app [data-ev]')) {
+    const e = byId[el.dataset.ev], l = left(e, t), live = e.s <= t && t < e.e;
+    el.style.setProperty('--h', hue(warmth(e, t)));
+    el.classList.toggle('ending', live && e.e - t <= 2);
+    const k = el.dataset.k;
+    if (k === 'arc') el.style.strokeDashoffset = +el.dataset.c * (1 - l);
+    if (k === 'fill') el.style.height = `${l * 100}%`;
+    if (k === 'num') el.innerHTML = `${fmtLeft(e.e - t)}<small style="font-size:.28em;margin-left:.15em">${unit(e.e - t)}</small>`;
+    if (k === 'blk') {
+      const x = NOWX + (e.s - t) * PPM;
+      el.style.left = `${x}%`; el.style.width = `${(e.e - e.s) * PPM}%`;
+    }
+  }
+  if (p.kind === 'free') for (const el of document.querySelectorAll('#app [data-free]')) {
+    const pr = freeP(p, t), k = el.dataset.k;
+    if (k === 'arc') el.style.strokeDashoffset = +el.dataset.c * (1 - pr);
+    if (k === 'fill') el.style.height = `${pr * 100}%`;
+    if (k === 'num') el.innerHTML = `${fmtLeft(p.next.s - t)}<small style="font-size:.28em;margin-left:.15em">${unit(p.next.s - t)}</small>`;
+  }
+  const line = document.querySelector('#app [data-k=line]');
+  if (line) { const e = p.kind === 'now' ? p.now[S.sel] : null; line.classList.toggle('ending', !!e && e.e - t <= 2); if (e) line.style.setProperty('--h', hue(warmth(e, t))); }
+  // dev bar
+  document.getElementById('clock').textContent = `🕑 ${hm(t)}`;
+  const sl = document.getElementById('slider'); if (document.activeElement !== sl) sl.value = Math.floor(t);
+  document.getElementById('speed').textContent = S.speed ? `▶ ${S.speed}×` : '⏸';
+  document.getElementById('theme').textContent = `◑ ${document.documentElement.dataset.theme ?? 'auto'}`;
+  const ps = document.getElementById('pstate');
+  if (ps.classList.contains('open')) ps.textContent = JSON.stringify({
+    variant: cur, zen: S.zen, time: hm(t), speed: S.speed, phase: p.kind,
+    now: p.kind === 'now' ? p.now.map((e, i) => ({ event: e.title, picked: i === S.sel, minutesLeft: +(e.e - t).toFixed(1), left: +left(e, t).toFixed(3), warmth: +warmth(e, t).toFixed(2), hue: hue(warmth(e, t)), ending: e.e - t <= 2 })) : undefined,
+    free: p.kind === 'free' ? { next: p.next.title, from: hm(p.from), minutesUntil: +(p.next.s - t).toFixed(1), filled: +freeP(p, t).toFixed(3) } : undefined,
+    taskList: { open: S.open, tasks: allTasks(p).map((x) => (S.done.has(x.id) ? '☑ ' : '☐ ') + x.title) },
+  }, null, 1);
+}
+function tick() {
+  if (S.speed) S.t = Math.min(T(23, 50), S.t + (S.speed * 0.1) / 60);
+  if (structKey() !== last.key) render(); else update();
+}
+
+/* ===================== input ===================== */
+function setVariant(v) { cur = v; S.open = false; const u = new URL(location); u.searchParams.set('variant', v); history.replaceState(null, '', u); render(); }
+function skip() {
+  const b = EVENTS.flatMap((e) => [e.s, e.e]).filter((x) => x > S.t + 1.6).sort((a, b) => a - b)[0];
+  if (b !== undefined) { S.t = b - 1.5; S.speed = 60; }
+}
+document.addEventListener('click', (ev) => {
+  const dev = ev.target.closest('[data-dev]');
+  if (dev) {
+    const k = dev.dataset.dev, i = KEYS.indexOf(cur);
+    if (k === 'prev') return setVariant(KEYS[(i + KEYS.length - 1) % KEYS.length]);
+    if (k === 'next') return setVariant(KEYS[(i + 1) % KEYS.length]);
+    if (k === 'back') S.t = Math.max(T(6), S.t - 15);
+    if (k === 'fwd') S.t = Math.min(T(23, 30), S.t + 15);
+    if (k === 'skip') skip();
+    if (k === 'speed') S.speed = { 0: 1, 1: 60, 60: 600, 600: 0 }[S.speed];
+    if (k === 'theme') { const d = document.documentElement, n = { undefined: 'light', light: 'dark', dark: undefined }[d.dataset.theme]; if (n) d.dataset.theme = n; else delete d.dataset.theme; }
+    if (k === 'phone') document.body.classList.toggle('phone');
+    if (k === 'state') document.getElementById('pstate').classList.toggle('open');
+    if (k === 'reset') reset();
+    return render();
+  }
+  const el = ev.target.closest('[data-a]');
+  if (!el) return;
+  const a = el.dataset.a, x = el.dataset.x;
+  if (a === 'zen') { S.zen = !S.zen; S.open = false; }
+  if (a === 'open') S.open = !S.open;
+  if (a === 'tick') S.done.has(x) ? S.done.delete(x) : S.done.add(x);
+  if (a === 'sel') S.sel = +x;
+  render();
+});
+// Z2: swipe between Now Events; a tap (no swipe) on the fill peeks at the name and time left
+let down = null;
+document.addEventListener('pointerdown', (ev) => { if (ev.target.closest('[data-swipe]') && !ev.target.closest('button,[data-a]')) down = ev.clientX; });
+document.addEventListener('pointerup', (ev) => {
+  if (down === null) return;
+  const dx = ev.clientX - down; down = null;
+  const p = phase(S.t);
+  if (Math.abs(dx) > 40 && p.kind === 'now') S.sel = clamp(S.sel + (dx < 0 ? 1 : -1), 0, p.now.length - 1);
+  else if (Math.abs(dx) < 8 && p.kind !== 'over') S.peek = Date.now();
+  render();
+});
+document.getElementById('slider').addEventListener('input', (ev) => { S.t = +ev.target.value; render(); });
+document.addEventListener('keydown', (ev) => {
+  if (ev.target.closest('input,textarea,[contenteditable]')) return;
+  const i = KEYS.indexOf(cur);
+  if (ev.key === 'ArrowLeft') setVariant(KEYS[(i + KEYS.length - 1) % KEYS.length]);
+  if (ev.key === 'ArrowRight') setVariant(KEYS[(i + 1) % KEYS.length]);
+  if (ev.key === 'h') document.getElementById('pbar').classList.toggle('hide');
+  if (ev.key === 'Escape') { if (S.open) S.open = false; else if (S.zen) S.zen = false; render(); }
+});
+reset();
+render();
+setInterval(tick, 100);
+</script>
+</body>
+</html>
