@@ -1,14 +1,20 @@
 import {
   addPlan,
+  checklistPicks,
+  noneUnticked,
   routineDetail,
   routineList,
   routineNameProblem,
   saveChecklist,
+  toggleChecklistEvent,
+  toggleChecklistItem,
   type AddPlan,
+  type ChecklistItem,
   type Command,
+  type EventTimes,
   type SaveChecklist,
-  type Slot,
   type State,
+  type Unticked,
 } from '@dayplanner/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
@@ -25,7 +31,7 @@ type Step =
   | { kind: 'confirm'; id: string };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const range = (s: Slot) => `${s.start}–${s.end}`;
+const range = (s: EventTimes) => `${s.start}–${s.end}`;
 const summary = (r: { events: number; tasks: number }) => `${plural(r.events, 'Event')} · ${plural(r.tasks, 'Task')}`;
 
 export function RoutinesSheet({
@@ -90,13 +96,14 @@ export function RoutinesSheet({
           checklist={saveChecklist(state, date)}
           replacing={replacing ? { id: replacing.id, name: replacing.name } : null}
           onCancel={back}
-          onSave={async (name, eventIds, itemIds) => {
+          onSave={async (name, { eventIds, itemIds }) => {
+            const from = { date, eventIds, itemIds };
             if (replacing) {
-              await run({ type: 'replaceRoutine', id: replacing.id, date, eventIds, itemIds });
+              await run({ type: 'replaceRoutine', id: replacing.id, from });
               onToast(`Replaced the contents of “${replacing.name}”`);
               setStep({ kind: 'routine', id: replacing.id });
             } else {
-              await run({ type: 'saveRoutine', id: crypto.randomUUID(), name, date, eventIds, itemIds });
+              await run({ type: 'saveRoutine', id: crypto.randomUUID(), name, from });
               onToast(`Saved “${name.trim()}”`);
               toList();
             }
@@ -212,7 +219,6 @@ function RoutineView({
   const [error, setError] = useState<string | null>(null);
   const rename = async (e: FormEvent) => {
     e.preventDefault();
-    if (name.trim() === detail.name) return setMode('idle');
     const problem = routineNameProblem(state, name, detail.id);
     if (problem) return setError(problem);
     await run({ type: 'renameRoutine', id: detail.id, name });
@@ -286,7 +292,7 @@ function RoutineView({
   );
 }
 
-/** The checklist starts with everything ticked. Unticking an Event unticks its items; ticking it again ticks them all. */
+/** The checklist starts with everything ticked; the core says what a tick does and what a save takes. */
 function SaveForm({
   state,
   checklist,
@@ -298,45 +304,31 @@ function SaveForm({
   checklist: SaveChecklist;
   replacing: { id: string; name: string } | null;
   onCancel: () => void;
-  onSave: (name: string, eventIds: string[], itemIds: string[]) => Promise<void>;
+  onSave: (name: string, picks: { eventIds: string[]; itemIds: string[] }) => Promise<void>;
 }) {
-  const allItems = [...checklist.events.flatMap((e) => e.items), ...checklist.unplaced];
-  // what is unticked: everything else is ticked, including anything that reaches the day while the sheet is open
-  const [offEvents, setOffEvents] = useState<Set<string>>(() => new Set());
-  const [offItems, setOffItems] = useState<Set<string>>(() => new Set());
-  const events = new Set(checklist.events.map((e) => e.id).filter((id) => !offEvents.has(id)));
-  const items = new Set(allItems.map((i) => i.id).filter((id) => !offItems.has(id)));
+  const [unticked, setUnticked] = useState<Unticked>(noneUnticked);
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   if (checklist.empty) return <p className="mute">Nothing to save on this day.</p>;
 
-  const toggleEvent = (id: string) => {
-    const its = checklist.events.find((e) => e.id === id)?.items.map((i) => i.id) ?? [];
-    const off = events.has(id);
-    setOffEvents((s) => withOrWithout(s, [id], off));
-    setOffItems((s) => withOrWithout(s, its, off));
-  };
-  const toggleItem = (id: string) => setOffItems((s) => withOrWithout(s, [id], !s.has(id)));
-  const eventCount = checklist.events.filter((e) => events.has(e.id)).length;
-  const itemCount = allItems.filter((i) => items.has(i.id)).length;
-
+  const picks = checklistPicks(checklist, unticked);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!replacing) {
       const problem = routineNameProblem(state, name);
       if (problem) return setError(problem);
     }
-    await onSave(name, [...events], [...items]);
+    await onSave(name, picks);
   };
 
-  const itemRow = (i: (typeof allItems)[number]) => (
+  const itemRow = (i: ChecklistItem) => (
     <label key={i.id} className="check item">
-      <input type="checkbox" checked={items.has(i.id)} onChange={() => toggleItem(i.id)} />
+      <input type="checkbox" checked={picks.itemIds.includes(i.id)} onChange={() => setUnticked((u) => toggleChecklistItem(u, i.id))} />
       <span>
         {i.label}
         {i.done && <span className="mute"> done, saved unticked</span>}
-        {items.has(i.id) && i.eventId && !events.has(i.eventId) && <span className="badge warn">saved Unplaced</span>}
+        {picks.savedUnplaced.includes(i.id) && <span className="badge warn">saved Unplaced</span>}
       </span>
     </label>
   );
@@ -349,7 +341,7 @@ function SaveForm({
         {checklist.events.map((e) => (
           <div key={e.id}>
             <label className="check event">
-              <input type="checkbox" checked={events.has(e.id)} onChange={() => toggleEvent(e.id)} />
+              <input type="checkbox" checked={picks.eventIds.includes(e.id)} onChange={() => setUnticked((u) => toggleChecklistEvent(checklist, u, e.id))} />
               <span>
                 {e.title} <span className="mute">{range(e)}</span>
                 {e.recurring && <span className="badge">↻ saved as a one-off</span>}
@@ -367,26 +359,14 @@ function SaveForm({
       </div>
       {checklist.recurring.length > 0 && <p className="note">Recurring Tasks aren't saved: {checklist.recurring.join(', ')}</p>}
       <div className="actions">
-        <button type="submit" className="primary" disabled={eventCount + itemCount === 0}>
+        <button type="submit" className="primary" disabled={picks.eventIds.length + picks.itemIds.length === 0}>
           {replacing ? `Replace contents of “${replacing.name}”` : 'Save'}
         </button>
         <button type="button" onClick={onCancel}>Cancel</button>
-        <span className="mute">
-          {plural(eventCount, 'Event')} · {plural(itemCount, 'item')} ticked
-        </span>
       </div>
     </form>
   );
 }
-
-const withOrWithout = (set: Set<string>, ids: string[], on: boolean) => {
-  const next = new Set(set);
-  for (const id of ids) {
-    if (on) next.add(id);
-    else next.delete(id);
-  }
-  return next;
-};
 
 function Confirm({
   plan,

@@ -44,7 +44,7 @@ test('saving a day from the checklist, then adding it to another day after a con
 
   await sheet(page).getByRole('button', { name: 'Save Mon 16 Nov as a Routine' }).click();
   // everything starts ticked; unticking the Event unticks its items, and ticking one back saves it Unplaced
-  await expect(sheet(page)).toContainText('1 Event · 2 items ticked');
+  for (const box of [/Gym/, /Stretch/, /Call mum/]) await expect(sheet(page).getByRole('checkbox', { name: box })).toBeChecked();
   await sheet(page).getByRole('checkbox', { name: /Gym/ }).uncheck();
   await expect(sheet(page).getByRole('checkbox', { name: /Stretch/ })).not.toBeChecked();
   await sheet(page).getByRole('checkbox', { name: /Stretch/ }).check();
@@ -52,8 +52,6 @@ test('saving a day from the checklist, then adding it to another day after a con
   await sheet(page).getByRole('checkbox', { name: /Gym/ }).check();
   await expect(sheet(page)).not.toContainText('saved Unplaced');
 
-  await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(sheet(page)).toContainText('Give the Routine a name.');
   await sheet(page).getByLabel('Routine name').fill('Gym day');
   await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(toast(page)).toContainText('Saved “Gym day”');

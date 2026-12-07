@@ -16,6 +16,12 @@ export function addDays(date: DateStr, n: number): DateStr {
 /** Minutes since midnight of an 'HH:MM' time. */
 export const minutesOf = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
+/** The clock time `minutes` after `time` ('HH:MM'), on the same day. */
+export function addMinutes(time: TimeStr, minutes: number): TimeStr {
+  const total = minutesOf(time) + minutes;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
 /** "45m", "2h", "2h 20m". */
 export function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60);

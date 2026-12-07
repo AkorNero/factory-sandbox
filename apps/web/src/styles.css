@@ -634,10 +634,6 @@ button.chip.sel {
   opacity: 0.45;
   cursor: default;
 }
-.sheet .actions .mute {
-  align-self: center;
-  font-size: 13px;
-}
 .sheet .confirm-box {
   background: var(--bg);
   border-radius: 12px;

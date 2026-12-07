@@ -135,6 +135,14 @@ export const noChanges = (): Changes => ({ inserts: [], updates: [], deletes: []
  */
 export type Scope = 'one' | 'following';
 
+/** What is ticked on a day for a Routine: the day's Events, and its Tasks and Sub-tasks. */
+export interface DaySelection {
+  date: DateStr;
+  eventIds: string[];
+  /** Tasks and Sub-tasks; one whose Event is not ticked is saved Unplaced. */
+  itemIds: string[];
+}
+
 /** Commands in. Ids are made by the caller (UUIDs), which keeps the core pure. */
 export type Command =
   | {
@@ -194,11 +202,8 @@ export type Command =
    * Today is the date of `now`; the result does not depend on the time of day, so two devices agree.
    */
   | { type: 'runMidnight' }
-  /**
-   * Save what is ticked on a day as a new Routine. `eventIds` are the day's Events, `itemIds` its Tasks and Sub-tasks
-   * (an item whose Event is not ticked is saved Unplaced). The name is required and unique.
-   */
-  | { type: 'saveRoutine'; id: string; name: string; date: DateStr; eventIds: string[]; itemIds: string[] }
+  /** Save what is ticked on a day as a new Routine. The name is required and unique. */
+  | { type: 'saveRoutine'; id: string; name: string; from: DaySelection }
   /**
    * Add the Routine to a day: matching Events already there are reused and Tasks already in them skipped; the rest is
    * copied fresh, with no link back. `copyId` is made by the caller; the new rows' ids come from it.
@@ -207,6 +212,6 @@ export type Command =
   /** Rename a Routine; the name is required and unique. */
   | { type: 'renameRoutine'; id: string; name: string }
   /** "Replace with <day>": the Routine gets what is ticked on the day, and keeps its name. */
-  | { type: 'replaceRoutine'; id: string; date: DateStr; eventIds: string[]; itemIds: string[] }
+  | { type: 'replaceRoutine'; id: string; from: DaySelection }
   /** Days it was already added to do not change. */
   | { type: 'deleteRoutine'; id: string };

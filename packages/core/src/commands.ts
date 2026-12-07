@@ -67,7 +67,7 @@ export function apply(state: State, command: Command, now: Now): Changes {
     case 'replaceRoutine':
       return replaceRoutine(state, command, now);
     case 'deleteRoutine':
-      return deleteRoutine(state, command.id);
+      return deleteRoutine(state, command);
   }
 }
 

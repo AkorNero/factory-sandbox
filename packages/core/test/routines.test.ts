@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, addPlan, apply, applyChanges, dayView, routineDetail, routineList, routineNameProblem, saveChecklist, type Command, type State } from '../src/index.ts';
+import {
+  addDays,
+  addPlan,
+  apply,
+  applyChanges,
+  checklistPicks,
+  dayView,
+  noneUnticked,
+  routineDetail,
+  routineList,
+  routineNameProblem,
+  saveChecklist,
+  toggleChecklistEvent,
+  toggleChecklistItem,
+  type Command,
+  type State,
+} from '../src/index.ts';
 import { MON_10_15, TODAY, aState, aTask, anEvent } from './helpers.ts';
 
 const run = (state: State, command: Command, now = MON_10_15) => applyChanges(state, apply(state, command, now));
@@ -13,7 +29,7 @@ const gymDay = () =>
 
 describe('saving a day as a Routine', () => {
   it('puts it in the Routines list with how many Events and Tasks it holds', () => {
-    const after = run(gymDay(), { type: 'saveRoutine', id: 'r', name: 'Gym day', date: TODAY, eventIds: ['gym'], itemIds: ['stretch', 'mum'] });
+    const after = run(gymDay(), { type: 'saveRoutine', id: 'r', name: 'Gym day', from: { date: TODAY, eventIds: ['gym'], itemIds: ['stretch', 'mum'] } });
 
     expect(routineList(after)).toEqual([{ id: 'r', name: 'Gym day', events: 1, tasks: 2 }]);
   });
@@ -21,7 +37,7 @@ describe('saving a day as a Routine', () => {
 
 const TUE = addDays(TODAY, 1);
 const saved = (state: State, eventIds = ['gym'], itemIds = ['stretch', 'mum']) =>
-  run(state, { type: 'saveRoutine', id: 'r', name: 'Gym day', date: TODAY, eventIds, itemIds });
+  run(state, { type: 'saveRoutine', id: 'r', name: 'Gym day', from: { date: TODAY, eventIds, itemIds } });
 const add = (state: State, date = TUE, now = MON_10_15) => run(state, { type: 'addRoutine', id: 'r', date, copyId: 'c1' }, now);
 /** "Title HH:MM–HH:MM: placed items" for every Event of the day, earliest first. */
 const eventsOn = (state: State, date: string) =>
@@ -104,7 +120,7 @@ describe('what saving keeps', () => {
       tasks: [aTask({ id: 'mum', title: 'Call mum' }), aTask({ id: 'spanish', title: 'Learn Spanish', date: null }), aTask({ id: 'wed', title: 'Wed thing', date: TUE })],
     });
 
-    const after = run(day, { type: 'saveRoutine', id: 'r', name: 'Day', date: TODAY, eventIds: [], itemIds: ['mum', 'spanish', 'wed'] });
+    const after = run(day, { type: 'saveRoutine', id: 'r', name: 'Day', from: { date: TODAY, eventIds: [], itemIds: ['mum', 'spanish', 'wed'] } });
 
     expect(routineList(after)[0]).toMatchObject({ tasks: 1 });
   });
@@ -113,7 +129,7 @@ describe('what saving keeps', () => {
 describe('Routine names', () => {
   it('are required', () => {
     expect(routineNameProblem(gymDay(), '   ')).toBe('Give the Routine a name.');
-    expect(apply(gymDay(), { type: 'saveRoutine', id: 'r', name: ' ', date: TODAY, eventIds: ['gym'], itemIds: [] }, MON_10_15).inserts).toEqual([]);
+    expect(apply(gymDay(), { type: 'saveRoutine', id: 'r', name: ' ', from: { date: TODAY, eventIds: ['gym'], itemIds: [] } }, MON_10_15).inserts).toEqual([]);
   });
 
   it('are unique, ignoring case and spaces at either end', () => {
@@ -121,11 +137,11 @@ describe('Routine names', () => {
 
     expect(routineNameProblem(state, '  gym DAY ')).toBe('You already have a Routine called “gym DAY”.');
     expect(routineNameProblem(state, 'Gym days')).toBeNull();
-    expect(apply(state, { type: 'saveRoutine', id: 'r2', name: 'GYM DAY', date: TODAY, eventIds: ['gym'], itemIds: [] }, MON_10_15).inserts).toEqual([]);
+    expect(apply(state, { type: 'saveRoutine', id: 'r2', name: 'GYM DAY', from: { date: TODAY, eventIds: ['gym'], itemIds: [] } }, MON_10_15).inserts).toEqual([]);
   });
 
   it('are saved without the spaces at either end', () => {
-    const after = run(gymDay(), { type: 'saveRoutine', id: 'r', name: '  Gym day ', date: TODAY, eventIds: ['gym'], itemIds: [] });
+    const after = run(gymDay(), { type: 'saveRoutine', id: 'r', name: '  Gym day ', from: { date: TODAY, eventIds: ['gym'], itemIds: [] } });
 
     expect(routineList(after)[0]?.name).toBe('Gym day');
   });
@@ -133,7 +149,7 @@ describe('Routine names', () => {
 
 describe('saving needs something ticked', () => {
   it('saves nothing when nothing on the day is ticked', () => {
-    expect(apply(gymDay(), { type: 'saveRoutine', id: 'r', name: 'Empty', date: TODAY, eventIds: [], itemIds: [] }, MON_10_15).inserts).toEqual([]);
+    expect(apply(gymDay(), { type: 'saveRoutine', id: 'r', name: 'Empty', from: { date: TODAY, eventIds: [], itemIds: [] } }, MON_10_15).inserts).toEqual([]);
   });
 });
 
@@ -142,7 +158,7 @@ describe('the Routines list', () => {
   const three = () => {
     let s = gymDay();
     for (const [id, name, time] of [['a', 'Alpha', '08'], ['b', 'Beta', '09'], ['c', 'Gamma', '09']] as const)
-      s = run(s, { type: 'saveRoutine', id, name, date: TODAY, eventIds: ['gym'], itemIds: [] }, at(time));
+      s = run(s, { type: 'saveRoutine', id, name, from: { date: TODAY, eventIds: ['gym'], itemIds: [] } }, at(time));
     return s;
   };
   const names = (s: State) => routineList(s).map((r) => r.name);
@@ -159,7 +175,7 @@ describe('the Routines list', () => {
 
   it('does not count renaming or replacing as using', () => {
     let after = run(three(), { type: 'renameRoutine', id: 'a', name: 'Aardvark' }, at('10'));
-    after = run(after, { type: 'replaceRoutine', id: 'a', date: TODAY, eventIds: [], itemIds: ['mum'] }, at('11'));
+    after = run(after, { type: 'replaceRoutine', id: 'a', from: { date: TODAY, eventIds: [], itemIds: ['mum'] } }, at('11'));
 
     expect(names(after)).toEqual(['Beta', 'Gamma', 'Aardvark']);
   });
@@ -171,7 +187,7 @@ describe('the Routines list', () => {
 
 describe('managing a Routine', () => {
   it('renames it, keeping names unique (its own name in another case is fine)', () => {
-    let state = run(saved(gymDay()), { type: 'saveRoutine', id: 'r2', name: 'Rest day', date: TODAY, eventIds: [], itemIds: ['mum'] });
+    let state = run(saved(gymDay()), { type: 'saveRoutine', id: 'r2', name: 'Rest day', from: { date: TODAY, eventIds: [], itemIds: ['mum'] } });
 
     expect(apply(state, { type: 'renameRoutine', id: 'r', name: 'rest DAY' }, MON_10_15).updates).toEqual([]);
     state = run(state, { type: 'renameRoutine', id: 'r', name: ' GYM day ' });
@@ -183,14 +199,14 @@ describe('managing a Routine', () => {
   it('replaces its contents with what is ticked on the open day, keeping its name', () => {
     const wed = aState({ ...saved(gymDay()), tasks: [...gymDay().tasks, aTask({ id: 'yoga', title: 'Yoga', date: TUE })] });
 
-    const after = add(run(wed, { type: 'replaceRoutine', id: 'r', date: TUE, eventIds: [], itemIds: ['yoga'] }), addDays(TODAY, 2));
+    const after = add(run(wed, { type: 'replaceRoutine', id: 'r', from: { date: TUE, eventIds: [], itemIds: ['yoga'] } }), addDays(TODAY, 2));
 
     expect(routineList(after)).toEqual([{ id: 'r', name: 'Gym day', events: 0, tasks: 1 }]);
     expect(itemsOn(after, addDays(TODAY, 2))).toEqual(['Yoga']);
   });
 
   it('does not replace with nothing ticked', () => {
-    expect(apply(saved(gymDay()), { type: 'replaceRoutine', id: 'r', date: TODAY, eventIds: [], itemIds: [] }, MON_10_15).updates).toEqual([]);
+    expect(apply(saved(gymDay()), { type: 'replaceRoutine', id: 'r', from: { date: TODAY, eventIds: [], itemIds: [] } }, MON_10_15).updates).toEqual([]);
   });
 
   it('deletes it', () => {
@@ -202,7 +218,7 @@ describe('managing a Routine', () => {
     const before = itemsOn(added, TUE);
 
     let after = run(added, { type: 'renameRoutine', id: 'r', name: 'Other' });
-    after = run(after, { type: 'replaceRoutine', id: 'r', date: TODAY, eventIds: [], itemIds: ['mum'] });
+    after = run(after, { type: 'replaceRoutine', id: 'r', from: { date: TODAY, eventIds: [], itemIds: ['mum'] } });
     after = run(after, { type: 'deleteRoutine', id: 'r' });
 
     expect(itemsOn(after, TUE)).toEqual(before);
@@ -210,11 +226,11 @@ describe('managing a Routine', () => {
   });
 });
 
+/** `state` with these Events and Tasks added on Tuesday. */
+const onTuesday = (state: State, events: Parameters<typeof anEvent>[0][], tasks: Parameters<typeof aTask>[0][] = []) =>
+  aState({ ...state, events: [...state.events, ...events.map((e) => anEvent({ date: TUE, ...e }))], tasks: [...state.tasks, ...tasks.map((t) => aTask({ date: TUE, ...t }))] });
 /** The saved "Gym day" Routine, and Tuesday already holding these Events (and Tasks). */
-const tuesdayWith = (events: Parameters<typeof anEvent>[0][], tasks: Parameters<typeof aTask>[0][] = []) => {
-  const s = saved(gymDay());
-  return aState({ ...s, events: [...s.events, ...events.map((e) => anEvent({ date: TUE, ...e }))], tasks: [...s.tasks, ...tasks.map((t) => aTask({ date: TUE, ...t }))] });
-};
+const tuesdayWith = (events: Parameters<typeof anEvent>[0][], tasks: Parameters<typeof aTask>[0][] = []) => onTuesday(saved(gymDay()), events, tasks);
 
 describe('adding reuses a matching Event already on the day', () => {
   it('uses an Event with the same name (ignoring case and end spaces) and overlapping times; it keeps its own times', () => {
@@ -247,7 +263,7 @@ describe('adding reuses a matching Event already on the day', () => {
       ],
       tasks: [aTask({ id: 'a', title: 'A', event_id: 'w1' }), aTask({ id: 'b', title: 'B', event_id: 'w2' })],
     });
-    let state = run(day, { type: 'saveRoutine', id: 'r', name: 'Work day', date: TODAY, eventIds: ['w1', 'w2'], itemIds: ['a', 'b'] });
+    let state = run(day, { type: 'saveRoutine', id: 'r', name: 'Work day', from: { date: TODAY, eventIds: ['w1', 'w2'], itemIds: ['a', 'b'] } });
     // Tuesday's one Work Event overlaps the Routine's 09–10 by 30 minutes and its 10–12 by 90
     state = aState({ ...state, events: [...state.events, anEvent({ id: 'tw', title: 'Work', date: TUE, start_time: '09:30', end_time: '11:30' })] });
 
@@ -261,7 +277,7 @@ describe('adding reuses a matching Event already on the day', () => {
       events: [anEvent({ id: 'w1', title: 'Work', start_time: '09:00', end_time: '11:00' })],
       tasks: [aTask({ id: 'a', title: 'A', event_id: 'w1' })],
     });
-    let state = run(day, { type: 'saveRoutine', id: 'r', name: 'Work day', date: TODAY, eventIds: ['w1'], itemIds: ['a'] });
+    let state = run(day, { type: 'saveRoutine', id: 'r', name: 'Work day', from: { date: TODAY, eventIds: ['w1'], itemIds: ['a'] } });
     // both overlap 09–11 by an hour
     state = aState({
       ...state,
@@ -299,7 +315,7 @@ describe('adding skips Tasks already in a reused Event', () => {
       events: [anEvent({ id: 'gym', title: 'Gym', start_time: '18:00', end_time: '19:00' })],
       tasks: [aTask({ id: 'x1', title: 'Set', event_id: 'gym', position: 1 }), aTask({ id: 'x2', title: 'Set', event_id: 'gym', position: 2 })],
     });
-    let state = run(day, { type: 'saveRoutine', id: 'r', name: 'Sets', date: TODAY, eventIds: ['gym'], itemIds: ['x1', 'x2'] });
+    let state = run(day, { type: 'saveRoutine', id: 'r', name: 'Sets', from: { date: TODAY, eventIds: ['gym'], itemIds: ['x1', 'x2'] } });
     state = aState({ ...state, events: [...state.events, anEvent({ ...tuesdayGym, date: TUE })], tasks: [...state.tasks, aTask({ id: 'have', title: 'Set', date: TUE, event_id: 'g2' })] });
 
     expect(tuesdayItems(add(state))).toEqual(['Set @Gym', 'Set @Gym']);
@@ -323,10 +339,9 @@ describe('adding a Task with Sub-tasks', () => {
         aTask({ id: 'towel', title: 'Towel', parent_id: 'bag', date: null, position: 3 }),
       ],
     });
-    return run(day, { type: 'saveRoutine', id: 'r', name: 'Gym day', date: TODAY, eventIds: ['gym'], itemIds: ['shoes', 'towel'] });
+    return run(day, { type: 'saveRoutine', id: 'r', name: 'Gym day', from: { date: TODAY, eventIds: ['gym'], itemIds: ['shoes', 'towel'] } });
   };
-  const withTuesday = (state: State, tasks: Parameters<typeof aTask>[0][]) =>
-    aState({ ...state, events: [...state.events, anEvent({ ...tuesdayGym, date: TUE })], tasks: [...state.tasks, ...tasks.map((t) => aTask({ date: TUE, ...t }))] });
+  const withTuesday = (state: State, tasks: Parameters<typeof aTask>[0][]) => onTuesday(state, [tuesdayGym], tasks);
 
   it('skips it when one Task with that name holds all its Sub-tasks: placed ones in the reused Event, Unplaced ones anywhere under it', () => {
     const state = withTuesday(packBag(), [
@@ -357,7 +372,7 @@ describe('adding a Task with Sub-tasks', () => {
         aTask({ id: 'placed', title: 'Shoes', parent_id: 'bag', date: null, event_id: 'gym', position: 3 }),
       ],
     });
-    state = run(state, { type: 'saveRoutine', id: 'r', name: 'Gym day', date: TODAY, eventIds: ['gym'], itemIds: ['loose', 'placed'] });
+    state = run(state, { type: 'saveRoutine', id: 'r', name: 'Gym day', from: { date: TODAY, eventIds: ['gym'], itemIds: ['loose', 'placed'] } });
     // Tuesday's Pack bag holds both: the one in Gym comes first, so a greedy match would give it to the Unplaced Shoes
     state = withTuesday(state, [
       { id: 'b2', title: 'Pack bag' },
@@ -372,7 +387,7 @@ describe('adding a Task with Sub-tasks', () => {
     let state = aState({
       tasks: [aTask({ id: 'bag', title: 'Pack bag' }), aTask({ id: 'towel', title: 'Towel', parent_id: 'bag', date: null })],
     });
-    state = run(state, { type: 'saveRoutine', id: 'r', name: 'Bag', date: TODAY, eventIds: [], itemIds: ['towel'] });
+    state = run(state, { type: 'saveRoutine', id: 'r', name: 'Bag', from: { date: TODAY, eventIds: [], itemIds: ['towel'] } });
     state = aState({ ...state, tasks: [...state.tasks, aTask({ id: 'b2', title: 'Pack bag', date: TUE }), aTask({ id: 't2', title: 'Towel', parent_id: 'b2', date: null })] });
 
     expect(tuesdayItems(add(state))).toEqual(['Pack bag › Towel', 'Pack bag › Towel']);
@@ -402,7 +417,7 @@ describe('the confirmation before adding', () => {
         anEvent({ id: 'b', title: 'Dinner', start_time: '19:30', end_time: '20:30' }),
       ],
     });
-    state = run(state, { type: 'saveRoutine', id: 'r', name: 'Evening', date: TODAY, eventIds: ['a', 'b'], itemIds: [] });
+    state = run(state, { type: 'saveRoutine', id: 'r', name: 'Evening', from: { date: TODAY, eventIds: ['a', 'b'], itemIds: [] } });
     state = aState({
       ...state,
       events: [
@@ -431,7 +446,7 @@ describe('the confirmation before adding', () => {
 
   it('says when nothing would be added, and adding then changes nothing (not even when it was last used)', () => {
     const state = tuesdayWith([tuesdayGym], [{ id: 's2', title: 'Stretch', event_id: 'g2' }, { id: 'm2', title: 'Call mum' }]);
-    const onlyStretch = run(state, { type: 'replaceRoutine', id: 'r', date: TODAY, eventIds: ['gym'], itemIds: ['stretch'] });
+    const onlyStretch = run(state, { type: 'replaceRoutine', id: 'r', from: { date: TODAY, eventIds: ['gym'], itemIds: ['stretch'] } });
 
     expect(addPlan(onlyStretch, 'r', TUE)?.nothing).toBe(true);
     expect(apply(onlyStretch, { type: 'addRoutine', id: 'r', date: TUE, copyId: 'c' }, MON_10_15)).toEqual({ inserts: [], updates: [], deletes: [] });
@@ -480,6 +495,28 @@ describe('the save checklist', () => {
   });
 });
 
+describe('ticking the save checklist', () => {
+  const checklist = () => saveChecklist(gymDay(), TODAY);
+
+  it('starts with everything ticked', () => {
+    expect(checklistPicks(checklist(), noneUnticked())).toEqual({ eventIds: ['gym'], itemIds: ['stretch', 'mum'], savedUnplaced: [] });
+  });
+
+  it('unticks an Event together with its items, and ticks them all again with it', () => {
+    const off = toggleChecklistEvent(checklist(), noneUnticked(), 'gym');
+    expect(checklistPicks(checklist(), off)).toEqual({ eventIds: [], itemIds: ['mum'], savedUnplaced: [] });
+
+    const back = toggleChecklistEvent(checklist(), toggleChecklistItem(off, 'mum'), 'gym');
+    expect(checklistPicks(checklist(), back)).toEqual({ eventIds: ['gym'], itemIds: ['stretch'], savedUnplaced: [] });
+  });
+
+  it('says which ticked items will be saved Unplaced: those whose Event is unticked', () => {
+    const off = toggleChecklistItem(toggleChecklistEvent(checklist(), noneUnticked(), 'gym'), 'stretch');
+
+    expect(checklistPicks(checklist(), off)).toEqual({ eventIds: [], itemIds: ['stretch', 'mum'], savedUnplaced: ['stretch'] });
+  });
+});
+
 describe('a Routine opened from the list', () => {
   it('shows each Event with what is placed in it, then what is not placed', () => {
     const day = aState({
@@ -491,7 +528,7 @@ describe('a Routine opened from the list', () => {
         aTask({ id: 'towel', title: 'Towel', parent_id: 'bag', date: null, position: 4 }),
       ],
     });
-    const state = run(day, { type: 'saveRoutine', id: 'r', name: 'Gym day', date: TODAY, eventIds: ['gym'], itemIds: ['stretch', 'shoes', 'towel'] });
+    const state = run(day, { type: 'saveRoutine', id: 'r', name: 'Gym day', from: { date: TODAY, eventIds: ['gym'], itemIds: ['stretch', 'shoes', 'towel'] } });
 
     expect(routineDetail(state, 'r')).toEqual({
       id: 'r',
