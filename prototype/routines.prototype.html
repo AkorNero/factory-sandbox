@@ -1,0 +1,641 @@
+<!doctype html>
+<!--
+  PROTOTYPE: throwaway, never merged.
+  Answers wayfinder ticket "Design the Routine screens" (#33): how should saving, adding and managing Routines LOOK,
+  on the settled C4 / E3 Today layout. Three structurally different variants (?variant=R1|R2|R3, ← → to cycle):
+     R1 Sheet steps  : a "Routines" button beside Pick a day opens a bottom sheet. List → Routine → checklist /
+                       confirmation, one step at a time, with ‹ Back. The confirmation spells out every list in full.
+     R2 On the day   : the list is a small popover. Saving and adding happen ON the day itself: saving puts checkboxes
+                       on the day's Events and items; adding previews the copies on the day (dashed, "+ new", reused
+                       Events marked, overlaps flagged), with a sticky bar to confirm.
+     R3 Side panel   : a drawer at the side (full screen on a phone) that leaves the day visible. Routines expand in place;
+                       the checklist collapses each Event; the confirmation is a one-line summary with expandable chips.
+  The rules are the ones decided in the grilling (Q1–Q25), applied for real to the sample data below:
+    - reused Event: same name (ignoring case/spaces) and overlapping times, longest overlap first; it keeps its own times
+    - a Task is skipped when it is already in the matching Event (done or recurring counts); a Task with Sub-tasks only
+      when one existing Task has the same name and all its Sub-tasks (placed ones in the matching Events)
+    - new Events overlapping an Event already on the day are warned about, never blocked
+    - same-name Tasks elsewhere on the day are added with a warning
+    - save checklist: everything ticked; unticking an Event unticks its items (re-tick = saved Unplaced);
+      recurring Tasks are left out; done items saved unticked; only what belongs to the open day
+    - list ordered by last used (first save or add); names must be unique
+  Open the file in a browser. No build, no persistence; ↺ resets. ?t=HH:MM sets the clock. 📱 toggles phone width.
+  Sample: today is Mon 7 Dec 10:15. Try "Gym day" on Today (reuse + skip + overlap + same name), "Deep work morning"
+  on Thu (overlap with Standup), anything on Fri (clean), "Evening walk" twice on one day (nothing to add).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · Routines</title>
+<style>
+  :root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--mute:#6b6b70;--line:#e3e1dc;--accent:#2f6fde;--accent-soft:#e6eefc;--warn:#b5560d;--warn-soft:#fdf0e4;--ok:#2f8a4c;--ok-soft:#e5f4ea;--ghost:#9a9aa0}
+  @media (prefers-color-scheme:dark){:root{--bg:#161618;--card:#202023;--ink:#ececee;--mute:#9a9aa2;--line:#33333a;--accent:#7aa5ff;--accent-soft:#22304d;--warn:#f0a35c;--warn-soft:#3a2a1b;--ok:#6fcf8f;--ok-soft:#1d3326;--ghost:#6e6e76}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:120px}
+  button{font:inherit;color:inherit;cursor:pointer}
+  #frame{margin:0 auto;max-width:1180px;padding:16px;position:relative}
+  body.phone #frame{max-width:390px;border-left:1px dashed var(--line);border-right:1px dashed var(--line);min-height:100vh}
+  h1,h2,h3{margin:0}
+  h1{font-size:24px;margin-bottom:10px}
+  .mute{color:var(--mute)} .small{font-size:12.5px}
+  .badge{display:inline-block;font-size:11px;padding:1px 6px;border-radius:9px;background:var(--line);color:var(--mute);margin-left:6px;vertical-align:1px;white-space:nowrap;font-style:normal}
+  .badge.carry,.badge.warn{background:var(--warn-soft);color:var(--warn)}
+  .badge.recur{background:var(--accent-soft);color:var(--accent)}
+  .badge.new{background:var(--ok-soft);color:var(--ok)}
+  .badge.reused{background:var(--accent-soft);color:var(--accent)}
+  .item{display:flex;gap:8px;align-items:flex-start;padding:4px 0}
+  .item .tick{flex:none;width:18px;height:18px;border:1.5px solid var(--mute);border-radius:5px;background:none;padding:0;margin-top:1px;display:grid;place-items:center;font-size:12px;line-height:1}
+  .item.done .tick{background:var(--ok);border-color:var(--ok);color:#fff}
+  .item.done .label{color:var(--mute)}
+  .item.ghost{color:var(--ghost);font-style:italic}
+  .item input[type=checkbox],.cb{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent)}
+  .ctx{font-size:11.5px;color:var(--mute)}
+  .c-strip{display:flex;gap:8px;overflow-x:auto;padding:7px 7px 6px 0}
+  .c-chip{flex:none;min-width:66px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 8px;text-align:center}
+  .c-chip.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .c-chip .n{font-size:20px;font-weight:700;line-height:1.1}
+  .c-chip .w{font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+  .c-chip .dots{font-size:10px;letter-spacing:1px;min-height:12px}
+  .c-stripwrap{display:flex;gap:8px;align-items:stretch;margin-bottom:14px}
+  .c-stripwrap .c-strip{flex:1;min-width:0}
+  .c-pick{flex:none;width:62px;margin:7px 0 6px;border:1px dashed var(--mute);background:none;border-radius:12px;font-size:10.5px;line-height:1.2;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+  .c-pick .ic{font-size:16px}
+  .c-pick.rt{border-style:solid;border-color:var(--accent);color:var(--accent)}
+  .c-pick.rt.on{background:var(--accent);color:#fff}
+  .c-main{max-width:640px;margin:0 auto}
+  .c-now{background:var(--accent);color:#fff;border-radius:18px;padding:16px 18px;margin-bottom:12px}
+  .c-now .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;opacity:.8}
+  .c-now h2{font-size:24px;margin:2px 0}
+  .c-now .bar{height:5px;background:rgba(255,255,255,.3);border-radius:3px;margin:8px 0 10px}
+  .c-now .bar i{display:block;height:100%;background:#fff;border-radius:3px}
+  .c-now .item .tick{border-color:#fff}
+  .c-now .ctx,.c-now .item.done .label{color:rgba(255,255,255,.75)}
+  .c-now .badge{background:rgba(255,255,255,.22);color:#fff}
+  .c-now.free{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+  .c-next{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+  .c-next .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+  .c-pills{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+  .c-pill{display:flex;gap:6px;align-items:center;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:5px 12px 5px 6px;font-size:14px}
+  .c-pill.done{opacity:.6}
+  .c-pill .tick{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--mute);background:none;padding:0;font-size:11px}
+  .c-pill.done .tick{background:var(--ok);border-color:var(--ok);color:#fff}
+  .c-sec{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:10px 0 4px}
+  .cnt{display:inline-block;font-size:10.5px;font-weight:600;min-width:18px;height:16px;line-height:16px;padding:0 5px;border-radius:8px;background:var(--line);text-align:center;margin-left:4px}
+  .meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:4px 0} .meter i{display:block;height:100%;background:var(--ok)}
+  .seg{display:flex;background:var(--line);border-radius:12px;padding:3px;gap:3px;margin:14px 0 10px}
+  .seg button{flex:1;border:0;background:none;border-radius:9px;padding:7px 4px;font-size:14px;color:var(--mute);display:flex;align-items:center;justify-content:center;gap:6px}
+  .seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+  .seg .n{font-size:11px;font-weight:600;min-width:20px;height:18px;line-height:18px;padding:0 6px;border-radius:9px;background:rgba(127,127,127,.15);color:var(--mute)}
+  .seg button.on .n{background:var(--accent);color:#fff}
+  .tab-body{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 14px;min-height:100px}
+  .tab-body.sd{border-style:dashed;background:transparent}
+  .tab-row{padding:8px 0;border-bottom:1px solid var(--line)} .tab-row:last-child{border-bottom:0}
+  .tab-row .hd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .tab-row .rel{font-size:12.5px;color:var(--accent);white-space:nowrap}
+  .tab-row.past b{color:var(--mute)}
+  .e-add{font:inherit;font-size:14px;border:1px dashed var(--line);border-radius:20px;padding:5px 12px;background:none;color:var(--ink);width:100%;margin-top:6px;outline:none}
+  .c-now .e-add{border-color:rgba(255,255,255,.55);color:#fff} .c-now .e-add::placeholder{color:rgba(255,255,255,.75)}
+  .e-in{font:inherit;width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--bg);color:var(--ink)}
+  .e-btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 14px}
+  .e-btn.pri{background:var(--accent);color:#fff;border-color:var(--accent)} .e-btn.del{color:#d33} .e-btn:disabled{opacity:.45;cursor:default}
+  .e-btn.sm{padding:4px 10px;font-size:13.5px}
+  .e-err{color:var(--warn);font-size:13px;margin-top:6px}
+  .row-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .linklike{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline dotted}
+  #toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:20px;padding:6px 14px;font-size:13.5px;z-index:70;display:none;max-width:92vw}
+
+  /* shared Routine bits */
+  .r-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .r-row:last-child{border-bottom:0}
+  .r-row .nm{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0}
+  .r-row .nm b{display:block}
+  .r-tree .ev{font-weight:600;margin-top:8px} .r-tree .ev .tm{color:var(--mute);font-weight:400;font-variant-numeric:tabular-nums}
+  .r-tree .it{padding:2px 0 2px 16px;font-size:14px}
+  .r-tree .grp{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin-top:10px}
+  .cl .ev{display:flex;gap:8px;align-items:flex-start;font-weight:600;margin-top:10px}
+  .cl .it{display:flex;gap:8px;align-items:flex-start;padding:3px 0 3px 26px;font-size:14px}
+  .cl .it.off{color:var(--ghost)}
+  .cl .grp{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin-top:12px}
+  .note{font-size:12.5px;color:var(--mute);font-style:italic;margin-top:10px}
+  .cf-sec{margin-top:12px} .cf-sec h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin-bottom:3px}
+  .cf-sec.warn h3{color:var(--warn)} .cf-sec li{font-size:14px;padding:1px 0}
+  .cf-sec ul{margin:0;padding-left:18px}
+  .cf-head{font-size:18px;font-weight:600} .cf-sum{color:var(--mute);margin-top:2px}
+
+  /* R1 bottom sheet */
+  .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:30}
+  .sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(640px,100vw);max-height:86vh;overflow:auto;background:var(--card);border-radius:18px 18px 0 0;padding:10px 18px 90px;z-index:31;box-shadow:0 -8px 30px rgba(0,0,0,.2)}
+  body.phone .sheet{width:390px}
+  .sheet .grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 10px}
+  .sheet .top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .sheet .top h2{font-size:18px;flex:1}
+  .back{background:none;border:0;color:var(--accent);padding:4px 0;font-size:15px}
+
+  /* R2 on the day */
+  .pop{position:absolute;right:16px;top:118px;width:min(380px,calc(100% - 32px));background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px 14px 12px;z-index:32}
+  .pop h2{font-size:15px;margin:6px 0 2px}
+  .pop-bg{position:fixed;inset:0;z-index:31}
+  .pv-new{outline:1.5px dashed var(--ok);outline-offset:2px;border-radius:6px}
+  .c-pill.pv-new{outline-offset:1px;border-radius:20px}
+  .pv-reused{outline:2px solid var(--accent);outline-offset:3px}
+  .pv-warn{font-size:12.5px;color:var(--warn);margin-top:2px}
+  .c-now .pv-warn{color:#ffe2c4}
+  .pv-skip{font-size:12.5px;color:var(--mute);font-style:italic;margin-top:2px}
+  .c-now .pv-skip{color:rgba(255,255,255,.8)}
+  .selmode .c-now,.selmode .c-next,.selmode .tab-body{outline:1px dashed var(--accent);outline-offset:2px}
+  #r2bar{position:fixed;left:50%;transform:translateX(-50%);bottom:62px;width:min(640px,96vw);background:var(--card);border:1.5px solid var(--accent);border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:10px 14px;z-index:40}
+  body.phone #r2bar{width:370px}
+  #r2bar .ln{font-size:13px;margin-top:4px} #r2bar .ln.warn{color:var(--warn)}
+  #r2bar .row-actions{margin-top:8px;align-items:center}
+
+  /* R3 side panel */
+  .drawer{position:fixed;top:0;right:0;bottom:0;width:400px;max-width:100vw;background:var(--card);border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.12);padding:14px 16px 100px;overflow:auto;z-index:31}
+  body.phone .drawer{right:auto;left:50%;transform:translateX(-50%);width:390px;border-left:0}
+  body.r3open:not(.phone) #frame{margin-right:410px;max-width:none}
+  .drawer .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .drawer .top h2{font-size:18px}
+  .xbtn{background:none;border:0;font-size:18px;color:var(--mute)}
+  .acc{border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:8px 12px}
+  .acc.open{border-color:var(--accent)}
+  .acc .r-row{border:0;padding:2px 0}
+  .fold{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+  .fold .nm{flex:1;font-weight:600} .fold .nm .tm{color:var(--mute);font-weight:400}
+  .fold .tg{background:none;border:0;color:var(--mute);font-size:13px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .chip{border:1px solid var(--line);background:var(--bg);border-radius:16px;padding:3px 10px;font-size:13px}
+  .chip.warn{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
+  .chip.on{border-color:var(--accent)}
+  .chip-detail{font-size:13.5px;background:var(--bg);border-radius:10px;padding:6px 10px;margin-top:6px}
+
+  /* switcher / dev bar: not part of the design */
+  #pbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:50;display:flex;gap:4px;align-items:center;background:#111;color:#fff;border-radius:30px;padding:6px 8px;box-shadow:0 6px 24px rgba(0,0,0,.35);font:13px system-ui;white-space:nowrap;max-width:96vw;overflow-x:auto}
+  #pbar button{background:#2a2a2e;border:0;color:#fff;border-radius:20px;padding:5px 10px}
+  #pbar button:hover{background:#3a3a40}
+  #pbar .lbl{padding:0 8px;font-weight:600;min-width:150px;text-align:center}
+  #pbar .sep{width:1px;height:18px;background:#444;margin:0 4px}
+  #pstate{position:fixed;left:12px;bottom:70px;width:min(460px,92vw);max-height:55vh;overflow:auto;background:#111;color:#cfe;font:11.5px/1.35 ui-monospace,monospace;padding:10px;border-radius:10px;z-index:49;display:none;white-space:pre}
+  #pstate.open{display:block}
+</style>
+</head>
+<body>
+<div id="frame"><div id="app"></div><div id="inframe"></div></div>
+<div id="overlay"></div>
+<div id="toast"></div>
+<pre id="pstate"></pre>
+<div id="pbar">
+  <button data-dev="prev" title="Previous variant (←)">←</button>
+  <span class="lbl" id="vlabel"></span>
+  <button data-dev="next" title="Next variant (→)">→</button>
+  <span class="sep"></span>
+  <span id="clock" style="padding:0 6px"></span>
+  <button data-dev="back" title="Clock back 15 min">−15m</button>
+  <button data-dev="fwd" title="Clock forward 15 min">+15m</button>
+  <span class="sep"></span>
+  <button data-dev="phone" title="Toggle phone-width frame">📱</button>
+  <button data-dev="state" title="Show state">{ }</button>
+  <button data-dev="reset" title="Reset sample data">↺</button>
+</div>
+
+<script>
+/* ===================== sample data + rules (in memory only) ===================== */
+const dateOf = d => new Date(2026, 11, 7 + d); // day 0 = Mon 7 Dec 2026 = today
+const fmtDay = (d, o = { weekday: 'short', day: 'numeric', month: 'short' }) => dateOf(d).toLocaleDateString('en-GB', o);
+const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const norm = s => s.trim().toLowerCase();
+const rng = x => `${hm(x.start)}–${hm(x.end)}`;
+const dur = m => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ' ' + (m % 60) + 'm' : ''}` : `${m}m`;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const T = (h, m = 0) => h * 60 + m;
+
+let S, nid, used;
+function reset() {
+  nid = 1; used = 10;
+  const t0 = new URLSearchParams(location.search).get('t');
+  const time = t0 && /^\d{1,2}:\d{2}$/.test(t0) ? T(+t0.split(':')[0], +t0.split(':')[1]) : T(10, 15);
+  S = { open: 0, time, tab: 'later', events: [], tasks: [], routines: [], ui: {} };
+  const ev = (date, title, start, end, x = {}) => { const o = { id: 'e' + nid++, title, date, start, end, recur: null, ...x }; S.events.push(o); return o; };
+  const tk = (title, date, x = {}) => { const o = { id: 't' + nid++, title, date, eventId: null, done: null, parentId: null, recur: null, ...x }; S.tasks.push(o); return o; };
+  for (let d = 0; d < 8; d++) if (d % 7 < 5) ev(d, 'Standup', T(9, 30), T(9, 45), { recur: 'weekdays' });
+  const dw = ev(0, 'Deep work', T(10), T(12)), gym = ev(0, 'Gym', T(18, 15), T(19, 15)); ev(0, 'Movie', T(20), T(22));
+  const pk = ev(1, 'Packing', T(18), T(20));
+  tk('Review PR', 0, { eventId: dw.id }); tk('Email accountant', 0, { eventId: dw.id, done: T(10, 5) });
+  tk('Stretch', 0, { eventId: gym.id, done: T(8) });
+  const mh = tk('Move house', 0); tk('Book van', null, { parentId: mh.id, eventId: dw.id }); tk('Pack books', null, { parentId: mh.id, eventId: pk.id });
+  tk('Call mum', 0); tk('Buy milk', 0); tk('Take vitamins', 0, { recur: 'daily' }); tk('Learn Spanish', null);
+  const R = (name, u, events, tasks) => S.routines.push({ id: 'r' + nid++, name, used: u, events, tasks });
+  R('Deep work morning', 5, [{ key: 'd1', title: 'Deep work', start: T(9), end: T(11) }, { key: 'd2', title: 'Lunch', start: T(12), end: T(13) }],
+    [{ title: 'Write report', ev: 'd1' }, { title: 'Inbox zero', ev: 'd1' }, { title: 'Plan tomorrow', ev: null }]);
+  R('Gym day', 3, [{ key: 'g1', title: 'Gym', start: T(18), end: T(19) }, { key: 'g2', title: 'Dinner', start: T(19, 30), end: T(20, 15) }],
+    [{ title: 'Stretch', ev: 'g1' }, { title: 'Weights', ev: 'g1' }, { title: 'Pack bag', subs: [{ title: 'Shoes', ev: null }, { title: 'Towel', ev: null }] },
+     { title: 'Call mum', ev: null }, { title: 'Cook pasta', ev: 'g2' }]);
+  R('Evening walk', 2, [{ key: 'w1', title: 'Walk', start: T(19), end: T(19, 45) }], [{ title: 'Podcast', ev: 'w1' }]);
+  R('Sunday reset', 1, [{ key: 'c1', title: 'Clean-up', start: T(10), end: T(11) }],
+    [{ title: 'Laundry', subs: [{ title: 'Wash', ev: 'c1' }, { title: 'Dry', ev: 'c1' }] }, { title: 'Water plants', ev: null }]);
+}
+
+/** Queries over a world W = {events, tasks} (the real state, or a preview copy). */
+function Q(W) {
+  const evById = id => W.events.find(e => e.id === id);
+  const byId = id => W.tasks.find(t => t.id === id);
+  const subsOf = id => W.tasks.filter(t => t.parentId === id);
+  const hasSubs = id => W.tasks.some(t => t.parentId === id);
+  const effDay = t => t.eventId ? (evById(t.eventId)?.date ?? null) : t.parentId ? (byId(t.parentId)?.date ?? null) : t.date;
+  const dayEvents = d => W.events.filter(e => e.date === d).sort((a, b) => a.start - b.start || a.end - b.end);
+  const dayItems = d => W.tasks.filter(t => !hasSubs(t.id) && effDay(t) === d);
+  const placed = e => W.tasks.filter(t => t.eventId === e.id && !hasSubs(t.id));
+  const top = t => t.parentId ? byId(t.parentId) : t;
+  const isRecur = t => !!top(t).recur;
+  const label = t => t.parentId ? `${byId(t.parentId).title} › ${t.title}` : t.title;
+  return { evById, byId, subsOf, hasSubs, effDay, dayEvents, dayItems, placed, top, isRecur, label };
+}
+
+/** What adding Routine r to day d would do (Q4, Q5, Q8, Q9, Q18–Q21). */
+function plan(r, d) {
+  const q = Q(S), ex = q.dayEvents(d);
+  const ov = (a, b) => Math.min(a.end, b.end) - Math.max(a.start, b.start);
+  const cands = [];
+  for (const re of r.events) for (const e of ex) if (norm(e.title) === norm(re.title) && ov(e, re) > 0) cands.push({ re, e, o: ov(e, re) });
+  cands.sort((a, b) => b.o - a.o || a.e.start - b.e.start || a.re.start - b.re.start);
+  const match = new Map(), usedE = new Set();
+  for (const c of cands) if (!match.has(c.re.key) && !usedE.has(c.e.id)) { match.set(c.re.key, c.e); usedE.add(c.e.id); }
+  const reused = r.events.filter(re => match.has(re.key)).map(re => ({ re, e: match.get(re.key) }));
+  const fresh = r.events.filter(re => !match.has(re.key));
+  const overlaps = [];
+  for (const re of fresh) for (const e of ex) if (ov(e, re) > 0) overlaps.push({ re, e });
+  const consumed = new Set(), skipped = [], added = [], same = [];
+  const onDay = new Map(); // name -> top-level Tasks on the day
+  for (const t of q.dayItems(d)) { const tp = q.top(t); const k = norm(tp.title); if (!onDay.has(k)) onDay.set(k, new Set()); onDay.get(k).add(tp.id); }
+  for (const rt of r.tasks) {
+    if (!rt.subs) {
+      const target = rt.ev ? match.get(rt.ev) : null;
+      const hit = target && S.tasks.find(t => !consumed.has(t.id) && !t.parentId && !q.hasSubs(t.id) && t.eventId === target.id && norm(t.title) === norm(rt.title));
+      if (hit) { consumed.add(hit.id); skipped.push({ rt, e: target }); continue; }
+    } else if (rt.subs.some(s => s.ev)) {
+      const hit = S.tasks.find(p => !consumed.has(p.id) && !p.parentId && q.hasSubs(p.id) && norm(p.title) === norm(rt.title) && (() => {
+        const subs = q.subsOf(p.id), took = new Set();
+        return rt.subs.every(s => {
+          const m = subs.find(x => !took.has(x.id) && norm(x.title) === norm(s.title) && (!s.ev || (match.get(s.ev) && x.eventId === match.get(s.ev).id)));
+          if (m) took.add(m.id); return !!m;
+        });
+      })());
+      if (hit) { consumed.add(hit.id); skipped.push({ rt, e: null }); continue; }
+    }
+    added.push(rt);
+    if ([...(onDay.get(norm(rt.title)) ?? [])].some(id => !consumed.has(id))) same.push(rt);
+  }
+  return { r, d, reused, fresh, overlaps, skipped, added, same, nothing: !fresh.length && !added.length };
+}
+
+/** Make the copies. With `flag`, marks them for the on-the-day preview (R2). */
+function applyTo(W, p, flag) {
+  const keyEv = new Map(p.reused.map(x => [x.re.key, x.e.id]));
+  for (const re of p.fresh) {
+    const e = { id: 'e' + nid++, title: re.title, date: p.d, start: re.start, end: re.end, recur: null };
+    if (flag) { e._new = true; const o = p.overlaps.filter(x => x.re === re).map(x => `${x.e.title} ${rng(x.e)}`); if (o.length) e._overlap = o.join(', '); }
+    W.events.push(e); keyEv.set(re.key, e.id);
+  }
+  if (flag) {
+    for (const x of p.reused) W.events.find(e => e.id === x.e.id)._reused = `${x.re.title} ${rng(x.re)}`;
+    for (const s of p.skipped) if (s.e) (W.events.find(e => e.id === s.e.id)._skipped ||= []).push(s.rt.title);
+  }
+  const mk = (title, date, eventId, parentId, isSame) => {
+    const t = { id: 't' + nid++, title, date, eventId, done: null, parentId, recur: null };
+    if (flag) { t._new = true; t._same = isSame; }
+    W.tasks.push(t); return t;
+  };
+  for (const rt of p.added) {
+    const sm = p.same.includes(rt);
+    if (rt.subs) { const par = mk(rt.title, p.d, null, null, sm); for (const s of rt.subs) mk(s.title, null, s.ev ? keyEv.get(s.ev) : null, par.id, sm); }
+    else mk(rt.title, p.d, rt.ev ? keyEv.get(rt.ev) : null, null, sm);
+  }
+}
+const previewWorld = p => { const W = { events: S.events.map(e => ({ ...e })), tasks: S.tasks.map(t => ({ ...t })) }; applyTo(W, p, true); return W; };
+
+/** The save checklist: everything ticked (Q10), recurring Tasks left out (Q11). */
+function saveable(d) {
+  const q = Q(S), items = q.dayItems(d);
+  return { events: q.dayEvents(d), items: items.filter(t => !q.isRecur(t)), recurring: items.filter(t => q.isRecur(t)) };
+}
+const allTicked = d => { const s = saveable(d); return { ev: new Set(s.events.map(e => e.id)), it: new Set(s.items.map(t => t.id)) }; };
+function contentsFrom(d, sel) {
+  const q = Q(S), s = saveable(d);
+  const events = s.events.filter(e => sel.ev.has(e.id)).map(e => ({ key: e.id, title: e.title, start: e.start, end: e.end }));
+  const tasks = [], groups = new Map();
+  for (const t of s.items) {
+    if (!sel.it.has(t.id)) continue;
+    const ev = t.eventId && sel.ev.has(t.eventId) ? t.eventId : null;
+    if (t.parentId) {
+      let g = groups.get(t.parentId);
+      if (!g) { g = { title: q.byId(t.parentId).title, subs: [] }; groups.set(t.parentId, g); tasks.push(g); }
+      g.subs.push({ title: t.title, ev });
+    } else tasks.push({ title: t.title, ev });
+  }
+  return { events, tasks };
+}
+const summary = r => `${plural(r.events.length, 'Event')} · ${plural(r.tasks.length, 'Task')}`;
+const sorted = () => [...S.routines].sort((a, b) => b.used - a.used || a.name.localeCompare(b.name));
+const nameProblem = (name, except) => !name.trim() ? 'Give the Routine a name.'
+  : S.routines.some(r => r.id !== except && norm(r.name) === norm(name)) ? `You already have a Routine called “${name.trim()}”.` : null;
+const selCount = sel => { const s = saveable(S.open); return { ev: s.events.filter(e => sel.ev.has(e.id)).length, it: s.items.filter(t => sel.it.has(t.id)).length }; };
+
+/* ===================== the day (C4 / E3 look) ===================== */
+function itemHTML(q, t, mode) {
+  if (mode === 'select') {
+    const rec = q.isRecur(t), on = S.ui.sel.it.has(t.id);
+    const unpl = on && t.eventId && !S.ui.sel.ev.has(t.eventId);
+    return `<div class="item ${rec ? 'ghost' : ''}"><input type="checkbox" data-a="selIt" data-x="${t.id}" ${on ? 'checked' : ''} ${rec ? 'disabled' : ''}><span class="label">${esc(q.label(t))}${rec ? '<span class="badge recur">↻ not saved</span>' : ''}${unpl ? '<span class="badge warn">saved Unplaced</span>' : ''}</span></div>`;
+  }
+  const done = t.done != null;
+  return `<div class="item ${done ? 'done' : ''} ${t._new ? 'pv-new' : ''}"><button class="tick" ${mode === 'normal' ? `data-a="tick" data-x="${t.id}"` : ''}>${done ? '✓' : ''}</button><span class="label">${esc(q.label(t))}${q.isRecur(t) ? '<span class="badge recur">↻</span>' : ''}${t._new ? '<span class="badge new">+ new</span>' : ''}${t._same ? '<span class="badge warn">same name already here</span>' : ''}${done ? ` <span class="ctx">${hm(t.done)}</span>` : ''}</span></div>`;
+}
+function pillHTML(q, t, mode) {
+  if (mode === 'select') return `<span class="c-pill">${itemHTML(q, t, mode).replace(/^<div class="item[^"]*">|<\/div>$/g, '')}</span>`;
+  const done = t.done != null;
+  return `<span class="c-pill ${done ? 'done' : ''} ${t._new ? 'pv-new' : ''}"><button class="tick" ${mode === 'normal' ? `data-a="tick" data-x="${t.id}"` : ''}>${done ? '✓' : ''}</button>${esc(q.label(t))}${q.isRecur(t) ? '<span class="badge recur">↻</span>' : ''}${t._new ? '<span class="badge new">+ new</span>' : ''}${t._same ? '<span class="badge warn">same name</span>' : ''}${done ? ` <span class="ctx">${hm(t.done)}</span>` : ''}</span>`;
+}
+function evTitle(e, mode, cls = '') {
+  const cb = mode === 'select' ? `<input type="checkbox" class="cb" data-a="selEv" data-x="${e.id}" ${S.ui.sel.ev.has(e.id) ? 'checked' : ''}> ` : '';
+  const pv = e._new ? '<span class="badge new">+ new</span>' : e._reused ? `<span class="badge reused">gets “${esc(e._reused)}”</span>` : '';
+  return `<${cls ? 'h2' : 'b'} class="${cls}">${cb}${esc(e.title)}${e.recur ? '<span class="badge recur">↻</span>' : ''}${pv}</${cls ? 'h2' : 'b'}>`;
+}
+const evNotes = e => (e._overlap ? `<div class="pv-warn">⚠ overlaps ${esc(e._overlap)}</div>` : '') + (e._skipped ? `<div class="pv-skip">Already here, not added: ${e._skipped.map(esc).join(', ')}</div>` : '');
+const evItems = (q, e, mode) => q.placed(e).map(t => itemHTML(q, t, mode)).join('') + (mode === 'normal' ? `<input class="e-add" placeholder="+ Task in ${esc(e.title)}">` : '');
+
+function dayHTML(W, d, mode) {
+  const q = Q(W), isToday = d === 0, now = S.time;
+  const evs = q.dayEvents(d);
+  const phase = e => !isToday ? 'up' : e.end <= now ? 'earlier' : e.start <= now ? 'live' : 'up';
+  const live = evs.filter(e => phase(e) === 'live').sort((a, b) => b.start - a.start);
+  const up = evs.filter(e => phase(e) === 'up');
+  const nextStart = isToday && up.length ? up[0].start : null;
+  const next = isToday ? up.filter(e => e.start === nextStart) : [];
+  const later = up.filter(e => !next.includes(e));
+  const earlier = evs.filter(e => phase(e) === 'earlier').sort((a, b) => b.end - a.end);
+  const items = q.dayItems(d);
+  const anytime = items.filter(t => !t.eventId && t.done == null);
+  const done = items.filter(t => t.done != null).sort((a, b) => b.done - a.done);
+  const someday = W.tasks.filter(t => !t.parentId && t.date == null && !t.eventId);
+  let h = `<div class="c-main ${mode === 'select' ? 'selmode' : ''}">`;
+  if (isToday) {
+    if (!live.length) h += `<div class="c-now free"><div class="lbl">Now</div><h2>Free</h2><p class="mute">No Event right now.</p></div>`;
+    for (const e of live) h += `<div class="c-now ${e._reused ? 'pv-reused' : ''} ${e._new ? 'pv-new' : ''}"><div class="lbl">Now · ${rng(e)} · ${e.end - now} min left</div>${evTitle(e, mode, 'x')}<div class="bar"><i style="width:${Math.round((now - e.start) / (e.end - e.start) * 100)}%"></i></div>${evNotes(e)}${evItems(q, e, mode)}</div>`;
+    if (next.length) h += `<div class="c-next"><div class="lbl">Next · ${hm(nextStart)} (in ${dur(nextStart - now)})</div>${next.map(e => `<div class="${e._reused ? 'pv-reused' : ''} ${e._new ? 'pv-new' : ''}" style="margin-top:6px">${evTitle(e, mode)} <span class="mute">${rng(e)}</span>${evNotes(e)}${evItems(q, e, mode)}</div>`).join('')}</div>`;
+  }
+  h += `<div class="c-sec">${isToday ? 'Anytime today' : 'Not placed'} <span class="cnt">${anytime.length}</span></div><div class="c-pills">${anytime.map(t => pillHTML(q, t, mode)).join('')}</div>`;
+  if (mode === 'normal') h += `<input class="e-add" style="margin-top:-8px" placeholder="${isToday ? '+ Task today' : '+ Task on ' + fmtDay(d, { weekday: 'short' })}">`;
+  if (done.length) h += `<div class="c-sec">${isToday ? 'Done today' : 'Done'} <span class="cnt">${done.length}</span></div><div class="meter"><i style="width:${done.length / items.length * 100}%"></i></div><div class="mute small">${done.length} of ${items.length} done</div><div class="c-pills">${done.map(t => pillHTML(q, t, mode)).join('')}</div>`;
+  const tabs = [['later', isToday ? 'Later today' : 'Events', later], ['earlier', isToday ? 'Earlier today' : 'Earlier', earlier], ['someday', 'Someday', someday]];
+  const cnt = (k, list) => mode === 'select' && k !== 'someday' ? `${list.filter(e => S.ui.sel.ev.has(e.id)).length}/${list.length}` : list.length;
+  h += `<div class="seg">${tabs.map(([k, n, l]) => `<button class="${S.tab === k ? 'on' : ''}" data-a="tab" data-x="${k}">${n} <span class="n">${cnt(k, l)}</span></button>`).join('')}</div>`;
+  if (S.tab === 'someday') h += `<div class="tab-body sd"><div class="note" style="margin-top:4px">Tasks with no date${mode === 'select' ? ' (not saved in a Routine)' : ''}</div>${someday.map(t => itemHTML(q, t, mode === 'select' ? 'preview' : mode)).join('')}</div>`;
+  else {
+    const list = S.tab === 'later' ? later : earlier;
+    h += `<div class="tab-body">${list.map(e => `<div class="tab-row ${S.tab === 'earlier' ? 'past' : ''} ${e._reused ? 'pv-reused' : ''} ${e._new ? 'pv-new' : ''}"><div class="hd"><div>${evTitle(e, mode)}<div class="mute small">${rng(e)}</div></div>${isToday && S.tab === 'later' ? `<span class="rel">in ${dur(e.start - now)}</span>` : ''}</div>${evNotes(e)}${evItems(q, e, mode)}</div>`).join('') || `<p class="mute">${S.tab === 'later' ? (isToday ? 'Nothing else later today.' : 'No Events on this day.') : 'Nothing has finished yet.'}</p>`}${S.tab === 'later' && mode === 'normal' ? '<input class="e-add" placeholder="+ Event, e.g. Gym 18-19">' : ''}</div>`;
+  }
+  return h + '</div>';
+}
+
+function pageHTML(W, mode) {
+  const q = Q(S);
+  const chips = [0, 1, 2, 3, 4, 5, 6, 7].map(d => {
+    const evs = q.dayEvents(d).length, ts = q.dayItems(d).filter(t => t.done == null).length;
+    return `<button class="c-chip ${d === S.open ? 'sel' : ''}" data-a="open" data-x="${d}"><div class="w">${d === 0 ? 'Today' : fmtDay(d, { weekday: 'short' })}</div><div class="n">${dateOf(d).getDate()}</div><div class="dots">${'▪'.repeat(Math.min(evs, 4))}${'•'.repeat(Math.min(ts, 4))}</div></button>`;
+  }).join('');
+  return `<div class="c-main"><h1>${fmtDay(S.open, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+    <div class="c-stripwrap"><div class="c-strip">${chips}</div>
+      <button class="c-pick"><span class="ic">📅</span>Pick a day</button>
+      <button class="c-pick rt ${S.ui.panel || S.ui.mode ? 'on' : ''}" data-a="routines"><span class="ic">▤</span>Routines</button></div>
+    ${dayHTML(W, S.open, mode)}</div>`;
+}
+
+/* ===================== shared Routine pieces ===================== */
+const dayName = () => fmtDay(S.open);
+function treeHTML(r) {
+  const evT = k => r.tasks.flatMap(t => t.subs ? t.subs.filter(s => s.ev === k).map(s => `${t.title} › ${s.title}`) : t.ev === k ? [t.title] : []);
+  const loose = r.tasks.flatMap(t => t.subs ? t.subs.filter(s => !s.ev).map(s => `${t.title} › ${s.title}`) : !t.ev ? [t.title] : []);
+  return `<div class="r-tree">${r.events.map(e => `<div class="ev">${esc(e.title)} <span class="tm">${rng(e)}</span></div>${evT(e.key).map(n => `<div class="it">${esc(n)}</div>`).join('')}`).join('')}${loose.length ? `<div class="grp">Not placed</div>${loose.map(n => `<div class="it">${esc(n)}</div>`).join('')}` : ''}</div>`;
+}
+function checklistHTML(collapsible) {
+  const q = Q(S), s = saveable(S.open), sel = S.ui.sel;
+  if (!s.events.length && !s.items.length) return `<p class="mute">Nothing to save on this day.</p>`;
+  const itRow = t => `<div class="it ${sel.it.has(t.id) ? '' : 'off'}"><input type="checkbox" class="cb" data-a="selIt" data-x="${t.id}" ${sel.it.has(t.id) ? 'checked' : ''}><span>${esc(q.label(t))}${t.done != null ? ' <span class="ctx">done, saved unticked</span>' : ''}${sel.it.has(t.id) && t.eventId && !sel.ev.has(t.eventId) ? '<span class="badge warn">saved Unplaced</span>' : ''}</span></div>`;
+  const evItems = e => s.items.filter(t => t.eventId === e.id);
+  const loose = s.items.filter(t => !t.eventId);
+  let h = '<div class="cl">';
+  for (const e of s.events) {
+    const its = evItems(e), open = !collapsible || S.ui.exp?.has(e.id);
+    if (collapsible) h += `<div class="fold"><input type="checkbox" class="cb" data-a="selEv" data-x="${e.id}" ${sel.ev.has(e.id) ? 'checked' : ''}><span class="nm">${esc(e.title)} <span class="tm">${rng(e)}</span></span>${its.length ? `<button class="tg" data-a="exp" data-x="${e.id}">${its.filter(t => sel.it.has(t.id)).length}/${its.length} ${open ? '▾' : '▸'}</button>` : '<span class="tg">empty</span>'}</div>`;
+    else h += `<div class="ev"><input type="checkbox" class="cb" data-a="selEv" data-x="${e.id}" ${sel.ev.has(e.id) ? 'checked' : ''}><span>${esc(e.title)} <span class="mute" style="font-weight:400">${rng(e)}</span>${e.recur ? '<span class="badge recur">↻ saved as a one-off</span>' : ''}</span></div>`;
+    if (open) h += its.map(itRow).join('');
+  }
+  if (loose.length) {
+    const open = !collapsible || S.ui.exp?.has('loose');
+    h += collapsible ? `<div class="fold"><span class="nm">Not placed</span><button class="tg" data-a="exp" data-x="loose">${loose.filter(t => sel.it.has(t.id)).length}/${loose.length} ${open ? '▾' : '▸'}</button></div>` : `<div class="grp">Not placed</div>`;
+    if (open) h += loose.map(itRow).join('');
+  }
+  h += '</div>';
+  if (s.recurring.length) h += `<div class="note">Recurring Tasks aren't saved: ${s.recurring.map(t => esc(q.label(t))).join(', ')}</div>`;
+  return h;
+}
+function saveControls() {
+  const c = selCount(S.ui.sel), none = !c.ev && !c.it;
+  const replacing = S.ui.panel === 'replace' || S.ui.mode === 'replace';
+  const r = replacing && S.routines.find(x => x.id === S.ui.rid);
+  return `${replacing ? '' : `<input class="e-in" placeholder="Routine name" value="${esc(S.ui.name ?? '')}" oninput="S.ui.name=this.value" autofocus>`}
+    ${S.ui.err ? `<div class="e-err">${esc(S.ui.err)}</div>` : ''}
+    <div class="row-actions"><button class="e-btn pri" data-a="${replacing ? 'doReplace' : 'doSave'}" ${none ? 'disabled' : ''}>${replacing ? `Replace contents of “${esc(r.name)}”` : 'Save'}</button>
+    <button class="e-btn" data-a="${S.ui.mode ? 'close' : 'toList'}">Cancel</button>
+    <span class="mute small">${plural(c.ev, 'Event')} · ${plural(c.it, 'item')} ticked</span></div>`;
+}
+const cfTitle = p => `Add “${esc(p.r.name)}” to ${fmtDay(p.d)}?`;
+const cfSum = p => { const n = p.added.length; return `+${plural(p.fresh.length, 'Event')} · +${plural(n, 'Task')}`; };
+const cfLists = p => ({
+  reused: p.reused.map(x => `${esc(x.re.title)} ${rng(x.re)} → uses ${esc(x.e.title)} ${rng(x.e)}, which keeps its times`),
+  skipped: p.skipped.map(x => `${esc(x.rt.title)}${x.e ? ` (in ${esc(x.e.title)})` : ''}`),
+  overlaps: p.overlaps.map(x => `${esc(x.re.title)} ${rng(x.re)} overlaps ${esc(x.e.title)} ${rng(x.e)}`),
+  same: p.same.map(rt => esc(rt.title)),
+});
+function routineActions(r, rename) {
+  if (S.ui.del === r.id) return `<div class="chip-detail" style="margin-top:12px">Delete “${esc(r.name)}”? Days you've added it to won't change.<div class="row-actions"><button class="e-btn del" data-a="doDel" data-x="${r.id}">Delete</button><button class="e-btn" data-a="noDel">Cancel</button></div></div>`;
+  if (S.ui.ren === r.id) return `<div style="margin-top:12px"><input class="e-in" value="${esc(S.ui.rname)}" oninput="S.ui.rname=this.value">${S.ui.err ? `<div class="e-err">${esc(S.ui.err)}</div>` : ''}<div class="row-actions"><button class="e-btn pri" data-a="doRen" data-x="${r.id}">Rename</button><button class="e-btn" data-a="noRen">Cancel</button></div></div>`;
+  return `<div class="row-actions"><button class="e-btn pri" data-a="add" data-x="${r.id}">Add to ${dayName()}</button><button class="e-btn" data-a="ren" data-x="${r.id}">Rename</button><button class="e-btn" data-a="replace" data-x="${r.id}">Replace with ${dayName()}</button><button class="e-btn del" data-a="del" data-x="${r.id}">Delete</button></div>`;
+}
+
+/* ===================== R1 Sheet steps ===================== */
+function r1Overlay() {
+  const u = S.ui; if (!u.panel) return '';
+  let body = '';
+  const top = (title, back) => `<div class="top">${back ? `<button class="back" data-a="${back}">‹ Back</button>` : ''}<h2>${title}</h2><button class="xbtn" data-a="close">✕</button></div>`;
+  if (u.panel === 'list') {
+    body = top('Routines') + (S.routines.length ? sorted().map(r => `<div class="r-row"><button class="nm" data-a="openR" data-x="${r.id}"><b>${esc(r.name)}</b><span class="mute small">${summary(r)}</span></button><button class="e-btn sm" data-a="add" data-x="${r.id}">Add to ${dayName()}</button></div>`).join('') : '<p class="mute">No Routines yet.</p>')
+      + `<div class="row-actions"><button class="e-btn" data-a="save">Save ${dayName()} as a Routine</button></div>`;
+  } else if (u.panel === 'routine') {
+    const r = S.routines.find(x => x.id === u.rid);
+    body = top(esc(r.name), 'toList') + `<div class="mute small">${summary(r)}</div>` + treeHTML(r) + routineActions(r);
+  } else if (u.panel === 'save' || u.panel === 'replace') {
+    const r = S.routines.find(x => x.id === u.rid);
+    body = top(u.panel === 'save' ? `Save ${dayName()} as a Routine` : `Replace “${esc(r.name)}” with ${dayName()}`, u.panel === 'save' ? 'toList' : 'backR') + saveControls() + checklistHTML(false);
+  } else if (u.panel === 'confirm') {
+    const p = u.plan, L = cfLists(p);
+    if (p.nothing) body = top('Nothing to add', 'toList') + `<p>Everything in “${esc(p.r.name)}” is already on ${fmtDay(p.d)}.</p><div class="row-actions"><button class="e-btn" data-a="close">Close</button></div>`;
+    else {
+      const sec = (h, list, warn) => list.length ? `<div class="cf-sec ${warn ? 'warn' : ''}"><h3>${h}</h3><ul>${list.map(x => `<li>${x}</li>`).join('')}</ul></div>` : '';
+      body = top('Add Routine', 'toList') + `<div class="cf-head">${cfTitle(p)}</div><div class="cf-sum">${cfSum(p)}</div>`
+        + sec('Uses Events already there', L.reused) + sec('Already there, not added', L.skipped) + sec('⚠ Overlaps', L.overlaps, true) + sec('Same name already on this day', L.same, true)
+        + `<div class="row-actions"><button class="e-btn pri" data-a="doAdd">Add</button><button class="e-btn" data-a="close">Cancel</button></div>`;
+    }
+  }
+  return `<div class="sheet-bg" data-a="close"></div><div class="sheet"><div class="grab"></div>${body}</div>`;
+}
+
+/* ===================== R2 On the day ===================== */
+function r2Page() {
+  const u = S.ui;
+  if (u.mode === 'select' || u.mode === 'replace') return pageHTML(S, 'select');
+  if (u.mode === 'preview' && !u.plan.nothing) return pageHTML(previewWorld(u.plan), 'preview');
+  return pageHTML(S, 'normal');
+}
+function r2Overlay() {
+  const u = S.ui;
+  if (u.mode === 'select' || u.mode === 'replace') {
+    const r = S.routines.find(x => x.id === u.rid), s = saveable(S.open);
+    return `<div id="r2bar"><b>${u.mode === 'replace' ? `Replace “${esc(r.name)}” with ${dayName()}` : `Save ${dayName()} as a Routine`}</b><div class="ln mute">Tick what goes in, right on the day. Unticking an Event unticks its items.${s.recurring.length ? ` Recurring Tasks aren't saved.` : ''}</div><div style="margin-top:6px">${saveControls()}</div></div>`;
+  }
+  if (u.mode === 'preview') {
+    const p = u.plan, L = cfLists(p);
+    if (p.nothing) return `<div id="r2bar"><b>Everything in “${esc(p.r.name)}” is already on ${fmtDay(p.d)}.</b><div class="row-actions"><button class="e-btn" data-a="close">Close</button></div></div>`;
+    const ln = (h, list, warn) => list.length ? `<div class="ln ${warn ? 'warn' : ''}"><b>${h}:</b> ${list.join('; ')}</div>` : '';
+    return `<div id="r2bar"><b>${cfTitle(p)}</b> <span class="mute">${cfSum(p)}</span><div class="ln mute">New copies are dashed on the day below.</div>${ln('Uses', L.reused)}${ln('Already there, not added', L.skipped)}${ln('⚠ Overlaps', L.overlaps, true)}${ln('Same name already here', L.same, true)}<div class="row-actions"><button class="e-btn pri" data-a="doAdd">Add</button><button class="e-btn" data-a="close">Cancel</button></div></div>`;
+  }
+  return '';
+}
+function r2InFrame() {
+  const u = S.ui; if (!u.panel) return '';
+  let body;
+  if (u.panel === 'routine') {
+    const r = S.routines.find(x => x.id === u.rid);
+    body = `<div class="top" style="display:flex;justify-content:space-between;align-items:center"><button class="back" data-a="toList">‹ Routines</button><button class="xbtn" data-a="close">✕</button></div><h2>${esc(r.name)}</h2><div class="mute small">${summary(r)}</div>${treeHTML(r)}${routineActions(r)}`;
+  } else {
+    body = `<h2>Routines</h2>${S.routines.length ? sorted().map(r => `<div class="r-row"><button class="nm" data-a="openR" data-x="${r.id}"><b>${esc(r.name)}</b><span class="mute small">${summary(r)}</span></button><button class="e-btn sm" data-a="add" data-x="${r.id}">Add to ${dayName()}</button></div>`).join('') : '<p class="mute">No Routines yet.</p>'}<div class="row-actions"><button class="e-btn" data-a="save">Save ${dayName()} as a Routine…</button></div>`;
+  }
+  return `<div class="pop-bg" data-a="close"></div><div class="pop">${body}</div>`;
+}
+
+/* ===================== R3 Side panel ===================== */
+function r3Overlay() {
+  const u = S.ui; if (!u.panel) return '';
+  let body = `<div class="top"><h2>${u.panel === 'confirm' ? 'Add Routine' : u.panel === 'save' ? 'Save as a Routine' : u.panel === 'replace' ? 'Replace contents' : 'Routines'}</h2><button class="xbtn" data-a="close">✕</button></div>`;
+  if (u.panel === 'list') {
+    body += `<div class="mute small" style="margin-bottom:6px">For ${fmtDay(S.open, { weekday: 'long', day: 'numeric', month: 'long' })}. Pick another day on the strip; the panel stays open.</div>`;
+    body += S.routines.length ? sorted().map(r => { const open = u.rid === r.id; return `<div class="acc ${open ? 'open' : ''}"><div class="r-row"><button class="nm" data-a="${open ? 'shut' : 'openR'}" data-x="${r.id}"><b>${esc(r.name)} <span class="mute small">${open ? '▾' : '▸'}</span></b><span class="mute small">${summary(r)}</span></button>${open ? '' : `<button class="e-btn sm pri" data-a="add" data-x="${r.id}">Add</button>`}</div>${open ? treeHTML(r) + routineActions(r) : ''}</div>`; }).join('') : '<p class="mute">No Routines yet.</p>';
+    body += `<div class="row-actions"><button class="e-btn" data-a="save">Save ${dayName()} as a Routine</button></div>`;
+  } else if (u.panel === 'save' || u.panel === 'replace') {
+    const r = S.routines.find(x => x.id === u.rid);
+    body += `<div class="mute small" style="margin-bottom:8px">${u.panel === 'replace' ? `“${esc(r.name)}” gets what you tick on ${dayName()}.` : `From ${dayName()}. Tap a count to see an Event's items.`}</div>${saveControls()}${checklistHTML(true)}`;
+  } else if (u.panel === 'confirm') {
+    const p = u.plan, L = cfLists(p);
+    if (p.nothing) body += `<p>Everything in “${esc(p.r.name)}” is already on ${fmtDay(p.d)}.</p><div class="row-actions"><button class="e-btn" data-a="toList">Close</button></div>`;
+    else {
+      const chip = (k, txt, list, warn) => list.length ? `<button class="chip ${warn ? 'warn' : ''} ${u.more === k ? 'on' : ''}" data-a="more" data-x="${k}">${txt} ${u.more === k ? '▾' : '▸'}</button>` : '';
+      const det = u.more && L[u.more]?.length ? `<div class="chip-detail">${L[u.more].map(x => `<div>${x}</div>`).join('')}</div>` : '';
+      body += `<div class="cf-head">${cfTitle(p)}</div><div class="cf-sum">${cfSum(p)}</div><div class="chips">${chip('reused', `Uses ${plural(L.reused.length, 'Event')} already there`, L.reused)}${chip('skipped', `${L.skipped.length} already there, not added`, L.skipped)}${chip('overlaps', `⚠ ${plural(L.overlaps.length, 'overlap')}`, L.overlaps, true)}${chip('same', `Same name: ${L.same.length}`, L.same, true)}</div>${det}<div class="row-actions"><button class="e-btn pri" data-a="doAdd">Add</button><button class="e-btn" data-a="toList">Cancel</button></div>`;
+    }
+  }
+  return `<div class="drawer">${body}</div>`;
+}
+
+/* ===================== actions ===================== */
+let cur;
+function flash(msg) { const el = document.getElementById('toast'); el.textContent = msg; el.style.display = 'block'; clearTimeout(flash.t); flash.t = setTimeout(() => (el.style.display = 'none'), 2800); }
+function act(a, x) {
+  const u = S.ui, r = x && S.routines.find(y => y.id === x);
+  const R2 = cur === 'R2';
+  switch (a) {
+    case 'routines': S.ui = (u.panel || u.mode) ? {} : { panel: 'list' }; break;
+    case 'close': S.ui = {}; break;
+    case 'toList': S.ui = { panel: 'list' }; break;
+    case 'open': S.open = +x; if (u.mode) S.ui = {}; else { delete u.plan; if (u.panel !== 'list' && u.panel !== 'routine') S.ui = u.panel ? { panel: 'list', rid: u.rid } : {}; } break;
+    case 'tab': S.tab = x; break;
+    case 'tick': { const t = S.tasks.find(y => y.id === x); t.done = t.done == null ? S.time : null; break; }
+    case 'openR': S.ui = { panel: cur === 'R3' ? 'list' : 'routine', rid: x }; break;
+    case 'shut': S.ui = { panel: 'list' }; break;
+    case 'backR': S.ui = { panel: 'routine', rid: u.rid }; break;
+    case 'add': { const p = plan(r, S.open); S.ui = R2 ? { mode: 'preview', plan: p } : { panel: 'confirm', plan: p, rid: x }; break; }
+    case 'doAdd': { const p = u.plan; applyTo(S, p, false); p.r.used = ++used; flash(`Added “${p.r.name}” to ${fmtDay(p.d)}`); S.ui = {}; break; }
+    case 'save': S.ui = R2 ? { mode: 'select', sel: allTicked(S.open), name: '' } : { panel: 'save', sel: allTicked(S.open), name: '', exp: new Set() }; break;
+    case 'replace': S.ui = R2 ? { mode: 'replace', rid: x, sel: allTicked(S.open) } : { panel: 'replace', rid: x, sel: allTicked(S.open), exp: new Set() }; break;
+    case 'selEv': { const q = Q(S), sel = u.sel, its = saveable(S.open).items.filter(t => t.eventId === x);
+      if (sel.ev.has(x)) { sel.ev.delete(x); its.forEach(t => sel.it.delete(t.id)); } else { sel.ev.add(x); its.forEach(t => sel.it.add(t.id)); } break; }
+    case 'selIt': u.sel.it.has(x) ? u.sel.it.delete(x) : u.sel.it.add(x); break;
+    case 'exp': u.exp.has(x) ? u.exp.delete(x) : u.exp.add(x); break;
+    case 'more': u.more = u.more === x ? null : x; break;
+    case 'doSave': { const err = nameProblem(u.name ?? ''); if (err) { u.err = err; break; }
+      const c = contentsFrom(S.open, u.sel); const nr = { id: 'r' + nid++, name: u.name.trim(), used: ++used, ...c }; S.routines.push(nr);
+      flash(`Saved “${nr.name}”`); S.ui = R2 ? {} : { panel: 'list' }; break; }
+    case 'doReplace': { const rr = S.routines.find(y => y.id === u.rid); Object.assign(rr, contentsFrom(S.open, u.sel)); flash(`Replaced the contents of “${rr.name}”`); S.ui = R2 ? {} : cur === 'R3' ? { panel: 'list', rid: rr.id } : { panel: 'routine', rid: rr.id }; break; }
+    case 'ren': u.ren = x; u.rname = r.name; u.err = null; break;
+    case 'noRen': u.ren = null; u.err = null; break;
+    case 'doRen': { const err = nameProblem(u.rname, x); if (err) { u.err = err; break; } r.name = u.rname.trim(); u.ren = null; u.err = null; break; }
+    case 'del': u.del = x; break;
+    case 'noDel': u.del = null; break;
+    case 'doDel': S.routines = S.routines.filter(y => y.id !== x); flash(`Deleted “${r.name}”`); S.ui = { panel: 'list' }; break;
+  }
+}
+
+/* ===================== variants + switcher ===================== */
+const VARIANTS = {
+  R1: ['Sheet steps', () => pageHTML(S, 'normal'), r1Overlay, () => ''],
+  R2: ['On the day', r2Page, r2Overlay, r2InFrame],
+  R3: ['Side panel', () => pageHTML(S, 'normal'), r3Overlay, () => ''],
+};
+const KEYS = Object.keys(VARIANTS);
+cur = new URLSearchParams(location.search).get('variant');
+if (!VARIANTS[cur]) cur = 'R1';
+function setVariant(v) { cur = v; S.ui = {}; const u = new URL(location); u.searchParams.set('variant', v); history.replaceState(null, '', u); render(); }
+function render() {
+  const [name, page, overlay, inFrame] = VARIANTS[cur];
+  document.body.classList.toggle('r3open', cur === 'R3' && !!S.ui.panel);
+  document.getElementById('app').innerHTML = page();
+  document.getElementById('inframe').innerHTML = inFrame();
+  document.getElementById('overlay').innerHTML = overlay();
+  document.getElementById('vlabel').textContent = `${cur} (${name})`;
+  document.getElementById('clock').textContent = `🕑 ${hm(S.time)}`;
+  const u = S.ui, dump = {
+    variant: cur, open: fmtDay(S.open), time: hm(S.time),
+    ui: { ...u, plan: u.plan && { routine: u.plan.r.name, day: fmtDay(u.plan.d), reused: u.plan.reused.map(x => `${x.re.title} → ${x.e.title} ${rng(x.e)}`), fresh: u.plan.fresh.map(e => e.title), skipped: u.plan.skipped.map(x => x.rt.title), overlaps: u.plan.overlaps.map(x => `${x.re.title} × ${x.e.title}`), sameName: u.plan.same.map(x => x.title), nothing: u.plan.nothing }, sel: u.sel && { ev: [...u.sel.ev], it: [...u.sel.it] }, exp: u.exp && [...u.exp] },
+    routines: sorted().map(r => ({ name: r.name, used: r.used, events: r.events.map(e => `${e.title} ${rng(e)}`), tasks: r.tasks.map(t => t.subs ? `${t.title} [${t.subs.map(s => s.title + (s.ev ? '@' + (r.events.find(e => e.key === s.ev)?.title) : '')).join(', ')}]` : t.title + (t.ev ? ' @' + r.events.find(e => e.key === t.ev)?.title : '')) })),
+  };
+  document.getElementById('pstate').textContent = JSON.stringify(dump, null, 1);
+}
+document.addEventListener('click', e => {
+  const dev = e.target.closest('[data-dev]');
+  if (dev) {
+    const k = dev.dataset.dev, i = KEYS.indexOf(cur);
+    if (k === 'prev') return setVariant(KEYS[(i + KEYS.length - 1) % KEYS.length]);
+    if (k === 'next') return setVariant(KEYS[(i + 1) % KEYS.length]);
+    if (k === 'back') S.time = Math.max(T(6), S.time - 15);
+    if (k === 'fwd') S.time = Math.min(T(23, 45), S.time + 15);
+    if (k === 'phone') document.body.classList.toggle('phone');
+    if (k === 'state') document.getElementById('pstate').classList.toggle('open');
+    if (k === 'reset') reset();
+    return render();
+  }
+  const el = e.target.closest('[data-a]');
+  if (!el || el.disabled) return;
+  act(el.dataset.a, el.dataset.x);
+  render();
+});
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,[contenteditable]')) return;
+  const i = KEYS.indexOf(cur);
+  if (e.key === 'ArrowLeft') setVariant(KEYS[(i + KEYS.length - 1) % KEYS.length]);
+  if (e.key === 'ArrowRight') setVariant(KEYS[(i + 1) % KEYS.length]);
+  if (e.key === 'Escape') { S.ui = {}; render(); }
+});
+reset();
+render();
+</script>
+</body>
+</html>
