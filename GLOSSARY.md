@@ -63,5 +63,5 @@ An Occurrence of a Task left unfinished when the next Occurrence arrives. It is 
 _Avoid_: Missed, expired
 
 **Routine**:
-A saved bundle of Events, Tasks, Sub-tasks and the Placements between them, which you add to a day by hand whenever you choose. Adding it makes fresh copies with no link back to the Routine. It is separate from Recurrence: nothing about it happens on its own.
+A saved bundle of Events, Tasks, Sub-tasks and the Placements between them, which you add to a day by hand whenever you choose. Adding it reuses an Event already on that day with the same name and overlapping times, skips Tasks already in it, and makes fresh copies of the rest. Nothing keeps a link back to the Routine. It is separate from Recurrence: nothing about it happens on its own.
 _Avoid_: Template, preset
