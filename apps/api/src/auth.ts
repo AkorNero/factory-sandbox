@@ -19,7 +19,6 @@ export interface Key {
 
 async function fromPrivateJwk(privateJwk: JWK): Promise<Key> {
   const { d, p, q, dp, dq, qi, ...publicJwk } = privateJwk;
-  void d, void p, void q, void dp, void dq, void qi;
   return {
     kid: privateJwk.kid!,
     privateKey: (await importJWK(privateJwk, ALG)) as CryptoKey,

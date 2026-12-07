@@ -141,10 +141,7 @@
   min-height: 120px;
 }
 .ev-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
+  display: block;
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
 }
@@ -250,9 +247,6 @@
 }
 .now-card.also .add::placeholder {
   color: var(--mute);
-}
-.ev-row {
-  display: block;
 }
 .ev-head {
   display: flex;

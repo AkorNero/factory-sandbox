@@ -129,7 +129,6 @@ export function DayTabs({
   onAdd: (title: string, start: string, end: string) => Promise<unknown>;
   onAddSomeday: (title: string) => Promise<unknown>;
 }) {
-  const { open } = actions;
   const [tab, setTab] = useState<Tab>('later');
   const tabs: [Tab, string, number][] = [
     ['later', view.isToday ? 'Later today' : 'Events', view.later.count],

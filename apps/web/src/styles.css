@@ -86,10 +86,12 @@ h1 {
 }
 
 .strip {
+  flex: 1;
+  min-width: 0;
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding: 8px 8px 4px 0;
 }
 .chip {
   min-width: 66px;
@@ -305,11 +307,6 @@ h1 {
   align-items: stretch;
   gap: 8px;
   position: relative;
-}
-.strip {
-  flex: 1;
-  min-width: 0;
-  padding: 8px 8px 4px 0;
 }
 .chipwrap {
   position: relative;
