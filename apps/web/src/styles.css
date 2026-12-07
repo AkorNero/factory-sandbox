@@ -434,6 +434,7 @@ button.chip.sel {
   border-radius: 10px;
   padding: 8px 14px;
   cursor: pointer;
+}
 .banner {
   display: flex;
   align-items: flex-start;
@@ -497,4 +498,160 @@ button.chip.sel {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+
+/* Routines sheet (R1): one step at a time, with ‹ Back between them. */
+.sheet.routines {
+  max-height: 86vh;
+  overflow-y: auto;
+}
+.sheet-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sheet-top h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sheet-top .back,
+.sheet-top .close {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.sheet-top .back {
+  color: var(--accent);
+}
+.sheet-top .close {
+  color: var(--mute);
+  font-size: 16px;
+}
+.sheet .routine-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sheet .routine-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sheet .routine-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.sheet .routine-name .mute {
+  font-size: 13px;
+}
+.sheet button.small {
+  flex: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.sheet .routine-tree p,
+.sheet .checklist p {
+  margin: 0;
+}
+.sheet .tree-event {
+  font-weight: 600;
+  margin-top: 8px !important;
+}
+.sheet .tree-group {
+  font-size: 12px;
+  color: var(--mute);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 10px !important;
+}
+.sheet .tree-item {
+  padding-left: 16px;
+}
+.sheet .save-form,
+.sheet .inline-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sheet .check {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 15px;
+  color: var(--ink);
+  padding: 3px 0;
+}
+.sheet .check input {
+  margin-top: 3px;
+  padding: 0;
+}
+.sheet .check.event {
+  font-weight: 600;
+  margin-top: 6px;
+}
+.sheet .check.item {
+  padding-left: 22px;
+}
+.sheet .check .badge {
+  margin-left: 6px;
+}
+.sheet .note {
+  font-size: 13px;
+  font-style: italic;
+  color: var(--mute);
+  margin: 0;
+}
+.sheet .error {
+  color: #c0392b;
+  font-size: 13px;
+  margin: 0;
+}
+.sheet .actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.sheet .confirm-box {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.sheet .confirm-box p,
+.sheet .confirm-head {
+  margin: 0;
+}
+.sheet .confirm-list h3 {
+  font-size: 13px;
+  color: var(--mute);
+  margin: 0 0 4px;
+}
+.sheet .confirm-list ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.sheet .confirm-list.warn h3 {
+  color: var(--warn);
 }

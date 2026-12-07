@@ -177,7 +177,7 @@ function doneInEvent(task: TaskRow, events: Map<string, EventRow>): EventRow | u
  * `pickedDays` are the later days the user added to the strip with "Pick a day".
  */
 /** What the views need to turn rows into items. */
-function itemContext(state: State, now: Now) {
+export function itemContext(state: State) {
   const live = state.tasks.filter((t) => !t.deleted_at);
   const byId = new Map(live.map((t) => [t.id, t]));
   const events = new Map(state.events.filter((e) => !e.deleted_at).map((e) => [e.id, e]));
@@ -221,13 +221,13 @@ function itemContext(state: State, now: Now) {
  * listed on a day, but its tap menu can still be opened from one of its Sub-tasks).
  */
 export function taskItem(state: State, id: string, now: Now): ItemView | undefined {
-  const c = itemContext(state, now);
+  const c = itemContext(state);
   const t = c.byId.get(id);
   return t && c.toItem(t);
 }
 
 export function dayView(state: State, date: DateStr, now: Now, pickedDays: DateStr[] = []): DayView {
-  const { live, byId, events, placedIn, effectiveDay, isDone, toItem, recurrenceOf } = itemContext(state, now);
+  const { live, byId, events, placedIn, effectiveDay, isDone, toItem, recurrenceOf } = itemContext(state);
   /**
    * The items placed in an Event. Once the Event is in the past, the items Carry-over took out of it still count as
    * placed in it: that slot was missed, and they are not forgotten there.

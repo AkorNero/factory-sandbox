@@ -29,6 +29,7 @@ import { anytimeDrop, dayDrop, DragProvider, type DragSource, type DropTarget } 
 import { DayTabs, EventMenu, NowAndNext, type EventActions } from './Events.tsx';
 import { AddField, Pill, label, type ItemActions } from './Items.tsx';
 import { RepeatSection } from './Repeat.tsx';
+import { RoutinesSheet } from './Routines.tsx';
 import { ScopePrompt, useScopeAsk } from './Scope.tsx';
 import { runCommand, useStoreState } from './store/adapter.ts';
 
@@ -61,6 +62,7 @@ export function App({ clock, db }: { clock: Clock; db: AbstractPowerSyncDatabase
   }, [db, clock, series, shownDays]);
   const dayLabel = (d: string) => fmt(d, { weekday: 'short', day: 'numeric', month: 'short' });
 
+  const [routinesOpen, setRoutinesOpen] = useState(false);
   const [eventMenuId, setEventMenuId] = useState<string | null>(null);
   const menuEvent = state?.events.find((e) => e.id === eventMenuId) ?? null;
   const menuSeries = menuEvent?.series_id ? state?.series.find((s) => s.id === menuEvent.series_id) : undefined;
@@ -127,6 +129,7 @@ export function App({ clock, db }: { clock: Clock; db: AbstractPowerSyncDatabase
                 setPicked((p) => p.filter((x) => x !== d));
                 if (opened === d) setOpened(null);
               }}
+              onRoutines={() => setRoutinesOpen(true)}
             />
             {view.overnight.carried.length + view.overnight.skipped.length > 0 && dismissed !== todayDate && (
               <OvernightBanner
@@ -187,6 +190,9 @@ export function App({ clock, db }: { clock: Clock; db: AbstractPowerSyncDatabase
             onRepeat={(recurrence) => run({ type: 'setRecurrence', id: menuEvent.id, seriesId: crypto.randomUUID(), recurrence })}
           />
         )}
+        {routinesOpen && state && (
+          <RoutinesSheet state={state} date={date} dayName={dayLabel(date)} run={run} onClose={() => setRoutinesOpen(false)} onToast={setToast} />
+        )}
         {toast && (
           <div className="toast" role="status">
             {toast}
@@ -230,6 +236,7 @@ function Strip({
   onOpen,
   onPick,
   onRemove,
+  onRoutines,
 }: {
   days: StripDay[];
   selected: string;
@@ -237,6 +244,7 @@ function Strip({
   onOpen: (date: string) => void;
   onPick: (date: string) => void;
   onRemove: (date: string) => void;
+  onRoutines: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const firstPickable = addDays(today(now), 8);
@@ -290,6 +298,9 @@ function Strip({
         value=""
         onChange={(e) => canPickDay(now, e.target.value) && onPick(e.target.value)}
       />
+      <button type="button" className="pick" onClick={onRoutines}>
+        <span aria-hidden="true">▤</span> Routines
+      </button>
     </div>
   );
 }

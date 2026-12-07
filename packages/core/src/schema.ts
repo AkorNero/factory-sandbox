@@ -53,6 +53,7 @@ export const SCHEMA = {
   routines: {
     name: 'text',
     body: 'text',
+    last_used_at: 'text',
     created_at: 'text',
     updated_at: 'text',
   },

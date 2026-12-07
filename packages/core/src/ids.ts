@@ -18,3 +18,12 @@ export const occurrenceSubtaskId = (occurrenceId: string, subtaskKey: string): s
  * two devices making the same edit write the same row.
  */
 export const splitSeriesId = (seriesId: string, date: DateStr): string => v5(`${seriesId}|split|${date}`, OCCURRENCE_NS);
+
+/** Fixed forever, like the one above. */
+const ROUTINE_COPY_NS = '4e2c9a71-8d3b-5f60-9c1e-7a5b3d2f8e04';
+
+/**
+ * The rows adding a Routine makes: numbered from one id the caller makes per add (`copyId`), so the core stays pure and
+ * a command makes as many rows as the Routine needs.
+ */
+export const routineCopyId = (copyId: string, n: number): string => v5(`${copyId}|${n}`, ROUTINE_COPY_NS);

@@ -6,6 +6,7 @@ import { noChanges } from './types.ts';
 import { nextArrivesBy } from './recurrence.ts';
 import { materialise, setRecurrence } from './series.ts';
 import { changeSchedule, editFollowing, stopRepeating } from './series-edit.ts';
+import { addRoutine, deleteRoutine, renameRoutine, replaceRoutine, saveRoutine } from './routines.ts';
 
 /** Run one command against the current state. Pure: returns the changed rows, never mutates `state`. */
 export function apply(state: State, command: Command, now: Now): Changes {
@@ -57,6 +58,16 @@ export function apply(state: State, command: Command, now: Now): Changes {
       return materialise(state, command.dates, now);
     case 'runMidnight':
       return runMidnight(state, now);
+    case 'saveRoutine':
+      return saveRoutine(state, command, now);
+    case 'addRoutine':
+      return addRoutine(state, command, now);
+    case 'renameRoutine':
+      return renameRoutine(state, command, now);
+    case 'replaceRoutine':
+      return replaceRoutine(state, command, now);
+    case 'deleteRoutine':
+      return deleteRoutine(state, command);
   }
 }
 
