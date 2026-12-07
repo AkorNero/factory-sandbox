@@ -320,7 +320,7 @@ const ICONS = {
   I5: ['the word "Zen"', () => `<span class="zword">Zen</span>`],
 };
 let icon = new URLSearchParams(location.search).get('icon');
-if (!ICONS[icon]) icon = 'I1';
+if (!ICONS[icon]) icon = 'I4';
 const zenIcon = () => `<span class="zicon">${ICONS[icon][1]()}</span>`;
 const exitBtn = () => `<button class="iconbtn zx" data-a="zen" title="Leave Zen (Esc)">${zenIcon()}</button>`;
 const row = (t) => `<button class="row ${S.done.has(t.id) ? 'done' : ''}" data-a="tick" data-x="${t.id}"><span class="tick">${S.done.has(t.id) ? '✓' : ''}</span><span class="t">${t.title}</span></button>`;
