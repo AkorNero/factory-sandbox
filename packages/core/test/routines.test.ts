@@ -348,6 +348,26 @@ describe('adding a Task with Sub-tasks', () => {
     expect(tuesdayItems(add(state))).toEqual(['Pack bag › Shoes', 'Pack bag › Shoes @Gym', 'Pack bag › Towel', 'Pack bag › Towel']);
   });
 
+  it('matches placed Sub-tasks first, so an Unplaced one never takes the Sub-task a placed one needs', () => {
+    let state = aState({
+      events: [anEvent({ id: 'gym', title: 'Gym', start_time: '18:00', end_time: '19:00' })],
+      tasks: [
+        aTask({ id: 'bag', title: 'Pack bag', position: 1 }),
+        aTask({ id: 'loose', title: 'Shoes', parent_id: 'bag', date: null, position: 2 }),
+        aTask({ id: 'placed', title: 'Shoes', parent_id: 'bag', date: null, event_id: 'gym', position: 3 }),
+      ],
+    });
+    state = run(state, { type: 'saveRoutine', id: 'r', name: 'Gym day', date: TODAY, eventIds: ['gym'], itemIds: ['loose', 'placed'] });
+    // Tuesday's Pack bag holds both: the one in Gym comes first, so a greedy match would give it to the Unplaced Shoes
+    state = withTuesday(state, [
+      { id: 'b2', title: 'Pack bag' },
+      { id: 'x1', title: 'Shoes', parent_id: 'b2', date: null, event_id: 'g2', position: 10 },
+      { id: 'x2', title: 'Shoes', parent_id: 'b2', date: null, position: 11 },
+    ]);
+
+    expect(tuesdayItems(add(state))).toEqual(['Pack bag › Shoes', 'Pack bag › Shoes @Gym']);
+  });
+
   it('always adds it when none of its Sub-tasks is placed', () => {
     let state = aState({
       tasks: [aTask({ id: 'bag', title: 'Pack bag' }), aTask({ id: 'towel', title: 'Towel', parent_id: 'bag', date: null })],

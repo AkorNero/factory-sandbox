@@ -204,7 +204,9 @@ function planAdd(state: State, routine: RoutineRow, date: DateStr) {
       if (consumed.has(p.id) || p.parent_id || !sameName(p.title, rt.title)) return false;
       const subs = subtasksOf(p.id);
       const took = new Set<string>();
-      return rt.subtasks.every((rs) => {
+      // placed ones first: an Unplaced one matches a Sub-task anywhere, so it must not take one a placed one needs
+      const placedFirst = [...rt.subtasks].sort((a, b) => Number(!a.event) - Number(!b.event));
+      return placedFirst.every((rs) => {
         const eventId = rs.event ? inMatched(rs.event) : undefined;
         if (rs.event && !eventId) return false;
         const hit = subs.find((x) => !took.has(x.id) && sameName(x.title, rs.title) && (!rs.event || x.event_id === eventId));
