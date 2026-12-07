@@ -114,6 +114,12 @@ curl -i http://127.0.0.1:8080/healthz
 
 The app is then at `http://127.0.0.1:8080` (and on the tailnet through `tailscale serve`).
 
+### Run the app without the server
+
+```
+VITE_SYNC=off npm -w apps/web run dev     # local-only: data stays in the browser, no sync
+```
+
 ### Schema changes
 
 The tables are made by numbered SQL files in `apps/api/migrations`, applied in order by the compose project's `migrate`
@@ -131,6 +137,8 @@ docker compose -f infra/compose.yaml restart powersync  # so it reads the new co
 
 ```
 npm ci
+npm run lint           # ESLint + stylelint
+npm run typecheck
 npm run test:core      # planner core, no Docker needed
 npm run test:api       # upload endpoint + auth against a real Postgres (testcontainers; needs Docker)
 npx -w apps/web playwright install chromium

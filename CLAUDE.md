@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues live in GitHub Issues on `AkorNero/factory-sandbox`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues on `AkorNero/factory-sandbox`, managed with the `gh` CLI. Before working a ticket (claiming it, ticking its acceptance criteria, linking the PR) or creating, labelling or closing one, read `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
