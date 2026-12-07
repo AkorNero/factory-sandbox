@@ -16,7 +16,6 @@ import {
   type Command,
   type DayView,
   type ItemView,
-  type RecurrenceRule,
   type Scope,
   type State,
   type StripDay,
@@ -67,7 +66,7 @@ export function App({ clock, db }: { clock: Clock; db: AbstractPowerSyncDatabase
   const menuEvent = state?.events.find((e) => e.id === eventMenuId) ?? null;
   const menuSeries = menuEvent?.series_id ? state?.series.find((s) => s.id === menuEvent.series_id) : undefined;
   const [menuId, setMenuId] = useState<string | null>(null);
-  const menuItem = state && menuId ? taskItem(state, menuId, now) : undefined;
+  const menuItem = state && menuId ? taskItem(state, menuId) : undefined;
   const run = (command: Command) => runCommand(db, command, clock.now());
   const tick = (item: ItemView) => run({ type: item.completedTime ? 'untickTask' : 'tickTask', id: item.id });
 

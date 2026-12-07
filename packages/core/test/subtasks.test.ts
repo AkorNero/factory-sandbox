@@ -133,7 +133,7 @@ describe('reaching a parent', () => {
 
     const view = dayView(after, TODAY, MON_10_15);
     expect([...view.anytime.items, ...view.done.items, ...view.someday.items].map((i) => i.id)).toEqual(['s1']);
-    expect(taskItem(after, 'rep', MON_10_15)).toMatchObject({ title: 'Report', subtasks: { done: 0, total: 1 }, parentId: null });
-    expect(taskItem(after, 'nope', MON_10_15)).toBeUndefined();
+    expect(taskItem(after, 'rep')).toMatchObject({ title: 'Report', subtasks: { done: 0, total: 1 }, parentId: null });
+    expect(taskItem(after, 'nope')).toBeUndefined();
   });
 });

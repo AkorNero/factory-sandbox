@@ -220,14 +220,14 @@ export function itemContext(state: State) {
  * One Task or Sub-task as an item, wherever it is on screen (or on no screen: a Task with Sub-tasks is never
  * listed on a day, but its tap menu can still be opened from one of its Sub-tasks).
  */
-export function taskItem(state: State, id: string, now: Now): ItemView | undefined {
+export function taskItem(state: State, id: string): ItemView | undefined {
   const c = itemContext(state);
   const t = c.byId.get(id);
   return t && c.toItem(t);
 }
 
 export function dayView(state: State, date: DateStr, now: Now, pickedDays: DateStr[] = []): DayView {
-  const { live, byId, events, placedIn, effectiveDay, isDone, toItem, recurrenceOf } = itemContext(state);
+  const { live, events, placedIn, effectiveDay, isDone, toItem, recurrenceOf } = itemContext(state);
   /**
    * The items placed in an Event. Once the Event is in the past, the items Carry-over took out of it still count as
    * placed in it: that slot was missed, and they are not forgotten there.

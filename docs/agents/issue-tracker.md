@@ -34,6 +34,17 @@ Create a GitHub issue.
 
 Read it as in **Read an issue** above.
 
+## Working a ticket
+
+Used by `/implement` and any session that builds an issue.
+
+1. **Claim** it as the session's first write: `gh issue edit <n> --add-assignee @me`. Other sessions skip assigned tickets.
+2. **Tick its acceptance criteria** as the branch meets them, before opening the PR. Rewrite only the checkboxes:
+   `gh issue view <n> --json body --jq .body > <scratch>/issue-<n>.md` (a scratch directory, not the repo), change
+   `- [ ]` to `- [x]` for each criterion met, then `gh issue edit <n> --body-file <scratch>/issue-<n>.md`. A criterion left unticked goes in the PR body with the reason.
+3. **Link it**: the PR body says `Closes #<n>`, so merging closes the ticket. A ticket on a wayfinder map also updates
+   the map once merged (**Resolve** below).
+
 ## Wayfinding operations
 
 Used by `/wayfinder`. The **map** is a single issue with **child** issues as tickets.

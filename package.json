@@ -11,6 +11,18 @@
     "test:e2e": "npm -w apps/web run e2e",
     "test:e2e:sync": "npm -w apps/web run e2e:sync",
     "build": "npm -w apps/web run build && npm -w apps/api run build",
-    "typecheck": "npm -w packages/core run typecheck && npm -w apps/api run typecheck && npm -w apps/web run typecheck"
+    "typecheck": "npm -w packages/core run typecheck && npm -w apps/api run typecheck && npm -w apps/web run typecheck",
+    "lint": "npm run lint:ts && npm run lint:css",
+    "lint:ts": "eslint .",
+    "lint:css": "stylelint \"apps/web/src/**/*.css\""
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "stylelint": "18.2.0",
+    "stylelint-config-recommended": "19.1.0",
+    "typescript-eslint": "8.74.0"
   }
 }

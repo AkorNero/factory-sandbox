@@ -189,6 +189,7 @@ export function DragProvider({
       }),
     }),
     // the handlers only touch refs and stable setState, so they never go stale
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 

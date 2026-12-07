@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { apply, applyChanges, dayView, type Command, type State } from '../src/index.ts';
-import { MON_10_15, TODAY, aState, aTask, anEvent } from './helpers.ts';
+import { MON_10_15, TODAY, aState, anEvent } from './helpers.ts';
 
 /** Run a command and return the new state. */
 const run = (state: State, command: Command, now = MON_10_15) => applyChanges(state, apply(state, command, now));
