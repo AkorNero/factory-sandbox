@@ -87,6 +87,8 @@ export interface RoutineRow {
   id: string;
   name: string;
   body: string;
+  /** When it was last used: saved for the first time or added to a day. The list puts the newest first. */
+  last_used_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -191,4 +193,20 @@ export type Command =
    * The midnight jobs, run on every device at local midnight and on the first start after a missed one.
    * Today is the date of `now`; the result does not depend on the time of day, so two devices agree.
    */
-  | { type: 'runMidnight' };
+  | { type: 'runMidnight' }
+  /**
+   * Save what is ticked on a day as a new Routine. `eventIds` are the day's Events, `itemIds` its Tasks and Sub-tasks
+   * (an item whose Event is not ticked is saved Unplaced). The name is required and unique.
+   */
+  | { type: 'saveRoutine'; id: string; name: string; date: DateStr; eventIds: string[]; itemIds: string[] }
+  /**
+   * Add the Routine to a day: matching Events already there are reused and Tasks already in them skipped; the rest is
+   * copied fresh, with no link back. `copyId` is made by the caller; the new rows' ids come from it.
+   */
+  | { type: 'addRoutine'; id: string; date: DateStr; copyId: string }
+  /** Rename a Routine; the name is required and unique. */
+  | { type: 'renameRoutine'; id: string; name: string }
+  /** "Replace with <day>": the Routine gets what is ticked on the day, and keeps its name. */
+  | { type: 'replaceRoutine'; id: string; date: DateStr; eventIds: string[]; itemIds: string[] }
+  /** Days it was already added to do not change. */
+  | { type: 'deleteRoutine'; id: string };

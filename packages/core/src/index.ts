@@ -10,3 +10,5 @@ export { occurrenceDates, recurrenceLabel, weekdaysOf } from './recurrence.ts';
 export { occurrenceId, occurrenceSubtaskId, splitSeriesId } from './ids.ts';
 export { canRepeat, checkRecurrence, materialise } from './series.ts';
 export { asksScope, canEditSchedule } from './series-edit.ts';
+export { addPlan, routineDetail, routineList, routineNameProblem, saveChecklist } from './routines.ts';
+export type { AddPlan, ChecklistItem, RoutineBody, RoutineDetail, SaveChecklist, Slot, RoutineEvent, RoutineSubtask, RoutineSummary, RoutineTask } from './routines.ts';

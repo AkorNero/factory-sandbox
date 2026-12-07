@@ -177,7 +177,7 @@ function doneInEvent(task: TaskRow, events: Map<string, EventRow>): EventRow | u
  * `pickedDays` are the later days the user added to the strip with "Pick a day".
  */
 /** What the views need to turn rows into items. */
-function itemContext(state: State, now: Now) {
+export function itemContext(state: State, now: Now) {
   const live = state.tasks.filter((t) => !t.deleted_at);
   const byId = new Map(live.map((t) => [t.id, t]));
   const events = new Map(state.events.filter((e) => !e.deleted_at).map((e) => [e.id, e]));
